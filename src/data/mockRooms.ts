@@ -1,0 +1,328 @@
+import type { Player, RoomConfig, RoomView } from '../types';
+
+export const MOCK_PLAYERS: Player[] = [
+  { id: 'p1', name: 'Ada', color: '#1FA3E0', connected: true, isHost: true, isSpectator: false },
+  { id: 'p2', name: 'Tunde', color: '#F97316', connected: true, isHost: false, isSpectator: false },
+  { id: 'p3', name: 'Kemi', color: '#10B981', connected: true, isHost: false, isSpectator: false },
+  { id: 'p4', name: 'Chidi', color: '#EC4899', connected: true, isHost: false, isSpectator: false },
+  { id: 'p5', name: 'Zainab', color: '#14B8A6', connected: true, isHost: false, isSpectator: false },
+  { id: 'p6', name: 'Sola', color: '#EF4444', connected: true, isHost: false, isSpectator: false },
+];
+
+export const DEFAULT_CONFIG: RoomConfig = {
+  modes: ['MOST_LIKELY_TO', 'HOT_TAKES', 'WOULD_YOU_RATHER', 'RANK_IT', 'WHO_SAID_IT'],
+  rounds: 10,
+  stepSeconds: 30,
+  packs: ['campus', 'relationships'],
+  contentLevel: 'GENERAL',
+};
+
+// Fixed reference timestamp so pure components display deterministic countdowns
+export const MOCK_REFERENCE_NOW = 1795698000000;
+
+export type MockRoomKey =
+  | 'LOBBY'
+  | 'LOBBY_UNDER_MIN'
+  | 'ROUND_INTRO'
+  | 'STEP_PICK_PLAYER'
+  | 'STEP_PICK_OPTION'
+  | 'STEP_SCALE'
+  | 'STEP_TEXT'
+  | 'STEP_RANK'
+  | 'REVEAL'
+  | 'SUMMARY';
+
+export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
+  LOBBY: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'LOBBY',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    scores: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
+    history: [],
+  },
+
+  LOBBY_UNDER_MIN: {
+    code: 'NL42',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'LOBBY',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS.slice(0, 2),
+    totalRounds: 10,
+    scores: { p1: 0, p2: 0 },
+    history: [],
+  },
+
+  ROUND_INTRO: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'ROUND_INTRO',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 4000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 2,
+      modeId: 'HOT_TAKES',
+      prompt: 'Rate how strongly you agree.',
+      scoring: 'MATCH_MAJORITY',
+      steps: [
+        {
+          input: 'SCALE',
+          prompt: 'Splitting the bill on a first date should always be 50/50.',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: [],
+    },
+    history: [],
+  },
+
+  STEP_PICK_PLAYER: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 18000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 2,
+      modeId: 'MOST_LIKELY_TO',
+      prompt: "Who's most likely to become famous?",
+      scoring: 'PREDICT_MAJORITY',
+      steps: [
+        {
+          input: 'PICK_PLAYER',
+          prompt: "Who's most likely to become famous?",
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: ['p1', 'p2', 'p4'],
+      mySubmission: { kind: 'PLAYER', playerId: 'p2' },
+    },
+    history: [],
+  },
+
+  STEP_PICK_OPTION: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 22000,
+    scores: { p1: 260, p2: 240, p3: 290, p4: 190, p5: 220, p6: 160 },
+    round: {
+      index: 3,
+      modeId: 'WOULD_YOU_RATHER',
+      prompt: 'Would you rather...',
+      scoring: 'MATCH_MAJORITY',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: 'Which curse are you taking for one whole year?',
+          options: [
+            'Every voice note you send plays at 2x volume in public',
+            'Your camera roll opens automatically whenever you unlock your phone',
+            'Your ex sees your live location every Friday night',
+            'Auto-reply "I miss you" to every missed call',
+          ],
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: ['p2', 'p3'],
+    },
+    history: [],
+  },
+
+  STEP_SCALE: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 24000,
+    scores: { p1: 310, p2: 280, p3: 330, p4: 210, p5: 270, p6: 190 },
+    round: {
+      index: 4,
+      modeId: 'HOT_TAKES',
+      prompt: 'Rate this take.',
+      scoring: 'MATCH_MAJORITY',
+      steps: [
+        {
+          input: 'SCALE',
+          prompt: 'Showing up 90 minutes late to an Owambe is actually right on time.',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: ['p3', 'p5'],
+    },
+    history: [],
+  },
+
+  STEP_TEXT: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 27000,
+    scores: { p1: 350, p2: 310, p3: 340, p4: 250, p5: 300, p6: 220 },
+    round: {
+      index: 5,
+      modeId: 'WHO_SAID_IT',
+      prompt: 'Finish this confession anonymously.',
+      scoring: 'GUESS_AUTHOR',
+      steps: [
+        {
+          input: 'TEXT',
+          prompt: 'The pettiest reason I ever muted someone on WhatsApp was...',
+          seconds: 45,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: ['p2', 'p4', 'p6'],
+    },
+    history: [],
+  },
+
+  STEP_RANK: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 380, p2: 340, p3: 370, p4: 290, p5: 320, p6: 250 },
+    round: {
+      index: 6,
+      modeId: 'RANK_IT',
+      prompt: 'Rank these party snacks from GOAT to last resort.',
+      scoring: 'MATCH_MAJORITY',
+      steps: [
+        {
+          input: 'RANK',
+          prompt: 'Rank these Owambe plate essentials from #1 to #4.',
+          options: [
+            'Smoky Party Jollof',
+            'Peppery Small Chops & Puff-Puff',
+            'Suya with Extra Yaji & Onions',
+            'Fried Plantain (Dodo)',
+          ],
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      submittedPlayerIds: ['p1', 'p3'],
+    },
+    history: [],
+  },
+
+  REVEAL: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 420, p2: 390, p3: 410, p4: 310, p5: 360, p6: 270 },
+    lastResult: {
+      roundIndex: 2,
+      modeId: 'MOST_LIKELY_TO',
+      prompt: "Who's most likely to become famous?",
+      tally: {
+        p2: 6,
+        p4: 3,
+        p1: 2,
+        p3: 1,
+        p5: 1,
+        p6: 0,
+      },
+      winnerKeys: ['p2'],
+      votesForMe: 2,
+      scoreDelta: { p1: 50, p2: 75, p3: 25, p4: 50, p5: 25, p6: 0 },
+    },
+    reactions: [
+      { id: 'r1', emoji: '😍', playerId: 'p2' },
+      { id: 'r2', emoji: '😍', playerId: 'p3' },
+      { id: 'r3', emoji: '😂', playerId: 'p1' },
+      { id: 'r4', emoji: '😂', playerId: 'p4' },
+      { id: 'r5', emoji: '😂', playerId: 'p5' },
+      { id: 'r6', emoji: '😂', playerId: 'p6' },
+      { id: 'r7', emoji: '😳', playerId: 'p2' },
+      { id: 'r8', emoji: '😭', playerId: 'p4' },
+    ],
+    history: [],
+  },
+
+  SUMMARY: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'SUMMARY',
+    config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    scores: { p1: 640, p2: 590, p3: 540, p4: 430, p5: 390, p6: 310 },
+    history: [
+      {
+        roundIndex: 0,
+        modeId: 'MOST_LIKELY_TO',
+        prompt: "Who's most likely to become famous?",
+        tally: { p2: 6, p4: 3, p1: 2 },
+        winnerKeys: ['p2'],
+        votesForMe: 2,
+        scoreDelta: { p1: 50, p2: 75, p3: 25, p4: 50, p5: 25, p6: 0 },
+      },
+      {
+        roundIndex: 1,
+        modeId: 'HOT_TAKES',
+        prompt: 'Showing up 90 minutes late to an Owambe is right on time.',
+        tally: { '4': 4, '5': 2 },
+        winnerKeys: ['4'],
+        scale: { average: 4.3, distribution: [0, 0, 0, 4, 2] },
+        scoreDelta: { p1: 80, p2: 60, p3: 80, p4: 40, p5: 40, p6: 20 },
+      },
+      {
+        roundIndex: 2,
+        modeId: 'WOULD_YOU_RATHER',
+        prompt: 'Voice notes at 2x public volume vs live location for your ex?',
+        tally: { '0': 5, '1': 1 },
+        winnerKeys: ['0'],
+        scoreDelta: { p1: 70, p2: 70, p3: 70, p4: 20, p5: 70, p6: 20 },
+      },
+      {
+        roundIndex: 3,
+        modeId: 'WHO_SAID_IT',
+        prompt: 'Pettiest reason I muted someone on WhatsApp: "Good morning" broadcasts.',
+        tally: { p3: 5, p5: 1 },
+        winnerKeys: ['p3'],
+        texts: [{ text: 'Forwarding 6am Good Morning rose GIFs', authorId: 'p3' }],
+        correctKey: 'p3',
+        scoreDelta: { p1: 90, p2: 60, p3: 100, p4: 50, p5: 40, p6: 30 },
+      },
+    ],
+  },
+};

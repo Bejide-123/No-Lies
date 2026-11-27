@@ -1,0 +1,6 @@
+{
+  "name": "No Lies!",
+  "description": "The multiplayer party game where friends vote anonymously and see results revealed together.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

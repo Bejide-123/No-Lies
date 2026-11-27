@@ -1,0 +1,330 @@
+import React, { useState } from 'react';
+import { Check, Crown } from 'lucide-react';
+import { ActionButton } from '../components/ActionButton';
+import { HighlightPill } from '../components/HighlightPill';
+import { MarkerAnnotation, SparkleSticker } from '../components/stickers/DecorativeStickers';
+import { ModePatternBg } from '../components/stickers/ModePatternBg';
+import { TopNav } from '../components/TopNav';
+import { ALL_MODES } from '../theme/modes';
+import { PACKS, PLAYABLE_MODES } from '../lib/gameConfig';
+import type { ModeId, RoomActions, RoomConfig } from '../types';
+import { triggerTap } from '../utils/haptics';
+
+interface CreateRoomScreenProps {
+  initialConfig?: RoomConfig;
+  actions: RoomActions;
+  onBack: () => void;
+}
+
+const ROUND_OPTIONS = [5, 10, 15] as const;
+const TIMER_OPTIONS = [15, 30, 45] as const;
+
+export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
+  initialConfig,
+  actions,
+  onBack,
+}) => {
+  const [nickname, setNickname] = useState('Ada');
+  const [modes, setModes] = useState<ModeId[]>(
+    initialConfig?.modes.filter((mode) => PLAYABLE_MODES.includes(mode)) ??
+      ['MOST_LIKELY_TO', 'HOT_TAKES', 'WOULD_YOU_RATHER']
+  );
+  const [rounds, setRounds] = useState<number>(initialConfig?.rounds ?? 10);
+  const [stepSeconds, setStepSeconds] = useState<number>(initialConfig?.stepSeconds ?? 30);
+  const [packs, setPacks] = useState<string[]>(
+    initialConfig?.packs ?? []
+  );
+  const [contentLevel, setContentLevel] = useState<'GENERAL' | 'MIXED'>(
+    initialConfig?.contentLevel ?? 'GENERAL'
+  );
+
+  const toggleMode = (modeId: ModeId) => {
+    triggerTap();
+    setModes((prev) => {
+      if (prev.includes(modeId)) {
+        return prev.length > 1 ? prev.filter((m) => m !== modeId) : prev;
+      }
+      return [...prev, modeId];
+    });
+  };
+
+  const togglePack = (packId: string) => {
+    triggerTap();
+    setPacks((prev) => {
+      if (prev.includes(packId)) {
+        return prev.length > 1 ? prev.filter((p) => p !== packId) : prev;
+      }
+      return [...prev, packId];
+    });
+  };
+
+  const canCreate = nickname.trim().length > 0 && modes.length > 0;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canCreate) return;
+    actions.onCreateRoom(nickname.trim(), {
+      modes,
+      rounds,
+      stepSeconds,
+      packs,
+      contentLevel,
+    });
+  };
+
+  return (
+    <div className="relative min-h-[100dvh] bg-sky-bg text-ink overflow-x-clip pb-[max(3rem,env(safe-area-inset-bottom))]">
+      <ModePatternBg pattern="star" />
+      <TopNav leftLabel="Back" onBack={onBack} maxWidth="5xl" />
+
+      <main className="relative z-10 animate-screen-in w-full max-w-5xl mx-auto px-5 sm:px-8 lg:px-10 2xl:px-16 pt-4">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display font-extrabold text-[clamp(2.25rem,4vw+0.75rem,3.75rem)] leading-[1.02] tracking-tight text-ink">
+              Set the{' '}
+              <span className="inline-block -rotate-2 motion-reduce:rotate-0">
+                <HighlightPill bg="lemon">chaos</HighlightPill>
+              </span>
+            </h1>
+            <p className="mt-3 text-base sm:text-lg font-semibold text-ink max-w-2xl">
+              Pick your modes, set the pace, and open the table.
+            </p>
+          </div>
+          <SparkleSticker color="#FF8FC7" size={40} className="hidden sm:block rotate-12" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
+          {/* Nickname Card */}
+          <section className="bg-cream rounded-[24px] border-[3px] border-ink p-6 sm:p-8 shadow-[6px_6px_0_#1F1F1F]">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <label
+                htmlFor="host-nickname"
+                className="font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink"
+              >
+                YOUR NICKNAME
+              </label>
+              <MarkerAnnotation text="host wears the crown" arrowDirection="down-left" />
+            </div>
+            <input
+              id="host-nickname"
+              type="text"
+              maxLength={18}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="e.g. Ada, Tunde, Chief..."
+              className="w-full max-w-md rounded-[16px] border-[3px] border-ink bg-surface px-4 py-3.5 text-lg font-display font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] placeholder:text-ink-muted/60 focus:bg-winner/15 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors"
+            />
+          </section>
+
+          {/* Modes Sticker Grid */}
+          <section className="bg-cream rounded-[24px] border-[3px] border-ink p-6 sm:p-8 shadow-[6px_6px_0_#1F1F1F]">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <span className="font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink">
+                GAME MODES · {modes.length} PICKED
+              </span>
+              <span className="font-marker text-base sm:text-lg text-ink">
+                mix &amp; match the vibes
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+              {ALL_MODES.map((mode, idx) => {
+                const selected = modes.includes(mode.id);
+                const playable = PLAYABLE_MODES.includes(mode.id);
+                const tilt = idx % 2 === 0 ? '-rotate-[0.75deg]' : 'rotate-[0.75deg]';
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    disabled={!playable}
+                    onClick={() => {
+                      if (playable) toggleMode(mode.id);
+                    }}
+                    className={`relative text-left rounded-[18px] p-4 border-[3px] border-ink transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 ${
+                      playable
+                        ? 'cursor-pointer motion-reduce:rotate-0 motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0'
+                        : 'cursor-not-allowed opacity-45 grayscale'
+                    } ${
+                      mode.tileBgClass
+                    } ${tilt} ${
+                      playable && selected
+                        ? 'shadow-[4px_4px_0_#1F1F1F] opacity-100'
+                        : playable
+                          ? 'opacity-65 shadow-[2px_2px_0_#1F1F1F] hover:opacity-100 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1F1F1F]'
+                          : 'shadow-[2px_2px_0_#1F1F1F]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <span className="text-2xl leading-none">{mode.emoji}</span>
+                      {playable ? (
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink transition-colors ${
+                            selected
+                              ? 'bg-ink text-winner'
+                              : 'bg-surface text-transparent'
+                          }`}
+                        >
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        </span>
+                      ) : (
+                        <span className="rounded-full border-2 border-ink bg-surface px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                          Coming soon
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug">
+                      {mode.name}
+                    </h3>
+                    <p className="mt-1 text-xs sm:text-sm font-semibold text-ink/90 leading-relaxed">
+                      {mode.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Settings Row: Rounds, Timer, Packs */}
+          <section className="bg-cream rounded-[24px] border-[3px] border-ink p-6 sm:p-8 shadow-[6px_6px_0_#1F1F1F] space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                <span className="block font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink mb-3">
+                  ROUNDS
+                </span>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {ROUND_OPTIONS.map((count) => {
+                    const active = rounds === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => {
+                          triggerTap();
+                          setRounds(count);
+                        }}
+                        className={`min-h-[52px] rounded-full border-[3px] border-ink font-display font-extrabold text-xl transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 ${
+                          active
+                            ? 'bg-winner text-ink translate-x-[2px] translate-y-[2px] shadow-none'
+                            : 'bg-surface text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#1F1F1F]'
+                        }`}
+                      >
+                        {count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <span className="block font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink mb-3">
+                  TIMER
+                </span>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {TIMER_OPTIONS.map((sec) => {
+                    const active = stepSeconds === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          triggerTap();
+                          setStepSeconds(sec);
+                        }}
+                        className={`min-h-[52px] rounded-full border-[3px] border-ink font-display font-extrabold text-lg transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 ${
+                          active
+                            ? 'bg-winner text-ink translate-x-[2px] translate-y-[2px] shadow-none'
+                            : 'bg-surface text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#1F1F1F]'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <span className="block font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink mb-3">
+                QUESTION PACKS
+              </span>
+              <p className="mb-3 text-sm font-semibold text-ink-muted">
+                No packs selected means the server will use all categories.
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                {PACKS.map((pack) => {
+                  const active = packs.includes(pack.id);
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => togglePack(pack.id)}
+                      className={`inline-flex items-center gap-2 rounded-full border-[3px] border-ink px-4 py-2 min-h-[48px] text-sm font-extrabold transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 ${
+                        active
+                          ? 'bg-ink text-winner translate-x-[2px] translate-y-[2px] shadow-none'
+                          : 'bg-surface text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:rotate-[1.5deg]'
+                      }`}
+                    >
+                      <span>{pack.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-[16px] border-[3px] border-ink bg-surface p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <span className="block font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink">
+                    18+ QUESTIONS
+                  </span>
+                  <p className="mt-1 text-sm font-semibold text-ink-muted">
+                    Include personal, mature questions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={contentLevel === 'MIXED'}
+                  onClick={() => {
+                    triggerTap();
+                    if (contentLevel === 'MIXED') {
+                      setContentLevel('GENERAL');
+                      return;
+                    }
+                    const confirmed = window.confirm(
+                      'These questions can get personal. Everyone in the room will be told 18+ is on.'
+                    );
+                    if (confirmed) setContentLevel('MIXED');
+                  }}
+                  className={`relative h-8 w-14 shrink-0 rounded-full border-[3px] border-ink transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent ${
+                    contentLevel === 'MIXED' ? 'bg-tomato-bg' : 'bg-cream'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1/2 h-5 w-5 rounded-full border-2 border-ink bg-surface shadow-sm transition-transform ${
+                      contentLevel === 'MIXED'
+                        ? '-translate-y-1/2 translate-x-[20px]'
+                        : '-translate-y-1/2 translate-x-[3px]'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <div className="flex justify-end pt-1">
+            <ActionButton
+              type="submit"
+              variant="primary"
+              disabled={!canCreate}
+              icon={<Crown className="h-5 w-5 stroke-[2.5]" />}
+            >
+              Oya, create room
+            </ActionButton>
+          </div>
+        </form>
+      </main>
+    </div>
+  );
+};
