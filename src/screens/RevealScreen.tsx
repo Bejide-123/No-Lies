@@ -5,6 +5,8 @@ import { Avatar } from '../components/Avatar';
 import { EmojiReactionTray } from '../components/EmojiReactionTray';
 import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
+import { TwoTruthsReveal } from '../components/reveals/TwoTruthsReveal';
+import { WhoSaidItReveal } from '../components/reveals/WhoSaidItReveal';
 import { VoidedReveal } from '../components/states/VoidedReveal';
 import { StarburstSticker } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
@@ -28,30 +30,49 @@ const CONFETTI_PIECES = [
 export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const result = room.lastResult;
   if (!result) return null;
+  const isWhoSaidIt = result.modeId === 'WHO_SAID_IT';
+  const isTwoTruths = result.modeId === 'TWO_TRUTHS';
+  const hasFourBeatReveal = isWhoSaidIt || isTwoTruths;
+  const finalBeat: 3 | 4 = hasFourBeatReveal ? 4 : 3;
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
-  // 3-beat reveal state machine: 1 = drumroll, 2 = bars slam, 3 = winner + confetti
+  // New modes use four beats; existing modes keep the original three-beat reveal.
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  const [beat, setBeat] = useState<1 | 2 | 3>(prefersReducedMotion ? 3 : 1);
+  const [beat, setBeat] = useState<1 | 2 | 3 | 4>(
+    prefersReducedMotion ? finalBeat : 1
+  );
   const [replaySeed, setReplaySeed] = useState(0);
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      setBeat(3);
+      setBeat(finalBeat);
       return;
     }
     setBeat(1);
-    const t1 = setTimeout(() => setBeat(2), 850);
-    const t2 = setTimeout(() => setBeat(3), 1750);
+    const t1 = setTimeout(() => setBeat(2), hasFourBeatReveal ? 650 : 850);
+    const t2 = setTimeout(
+      () => setBeat(3),
+      hasFourBeatReveal ? 1350 : 1750
+    );
+    const t3 = hasFourBeatReveal
+      ? setTimeout(() => setBeat(4), 2250)
+      : undefined;
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      if (t3) clearTimeout(t3);
     };
-  }, [result.roundIndex, replaySeed, prefersReducedMotion]);
+  }, [
+    result.roundIndex,
+    replaySeed,
+    prefersReducedMotion,
+    hasFourBeatReveal,
+    finalBeat,
+  ]);
 
   const meta = MODE_META[result.modeId];
   const isHost = room.meId === room.hostId;
@@ -102,7 +123,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 setReplaySeed((s) => s + 1);
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-surface border-2 border-ink px-3 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:bg-winner focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent min-h-[40px] cursor-pointer"
-              title="Replay 3-beat reveal"
+              title={hasFourBeatReveal ? 'Replay 4-beat reveal' : 'Replay 3-beat reveal'}
             >
               <RotateCcw className="h-3.5 w-3.5 stroke-[2.5]" />
               <span className="hidden sm:inline">Replay</span>
@@ -135,12 +156,14 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               className={beat === 2 ? 'animate-screen-shake' : ''}
             >
               {/* Prompt */}
-              <p className="font-display font-extrabold text-lg sm:text-xl text-ink mb-5 text-balance">
-                {result.prompt}
-              </p>
+              {!isWhoSaidIt && (
+                <p className="font-display font-extrabold text-lg sm:text-xl text-ink mb-5 text-balance">
+                  {result.prompt}
+                </p>
+              )}
 
               {/* BEAT 1: Drumroll with nervous mascot */}
-              {beat === 1 && (
+              {beat === 1 && !hasFourBeatReveal && (
                 <div className="rounded-[20px] border-[3px] border-ink bg-surface p-8 text-center shadow-[4px_4px_0_#1F1F1F] flex flex-col items-center gap-4 my-4">
                   <Mascot mood="nervous" size="lg" color="#FFD43B" />
                   <p className="font-display font-extrabold text-2xl sm:text-3xl text-ink">
@@ -167,6 +190,8 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 !isRankIt &&
                 !isWhoKnowsWho &&
                 !isLieDetector &&
+                !isWhoSaidIt &&
+                !isTwoTruths &&
                 !result.voided && (
                 <div className="relative overflow-hidden flex flex-col items-center text-center py-6 px-5 rounded-[20px] bg-winner border-[3px] border-ink shadow-[5px_5px_0_#1F1F1F] mb-6">
                   {/* Flat solid CSS confetti */}
@@ -226,6 +251,8 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 !isRankIt &&
                 !isWhoKnowsWho &&
                 !isLieDetector &&
+                !isWhoSaidIt &&
+                !isTwoTruths &&
                 !result.voided && (
                 <div className="space-y-3.5 mb-6">
                   {sortedTally.map(([key, count], idx) => {
@@ -536,6 +563,19 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
+              {isWhoSaidIt && !result.voided && (
+                <WhoSaidItReveal room={room} result={result} beat={beat} />
+              )}
+
+              {isTwoTruths && !result.voided && (
+                <TwoTruthsReveal
+                  room={room}
+                  result={result}
+                  statements={resultOptions}
+                  beat={beat}
+                />
+              )}
+
               {/* Optional Scale / Texts extras */}
               {beat === 3 && result.scale && !result.voided && (
                 <div className="mb-5 rounded-[16px] border-2 border-ink bg-surface px-4 py-3 flex items-center justify-between shadow-[3px_3px_0_#1F1F1F]">
@@ -551,6 +591,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               {beat === 3 &&
                 result.texts &&
                 result.texts.length > 0 &&
+                !hasFourBeatReveal &&
                 !result.voided && (
                 <div className="mb-5 space-y-2.5">
                   {result.texts.map((item, i) => {
@@ -573,7 +614,9 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               )}
 
               {/* Personal "Who voted for you" sticker */}
-              {beat === 3 && result.votesForMe !== undefined && !result.voided && (
+              {beat === finalBeat &&
+                result.votesForMe !== undefined &&
+                !result.voided && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border-[3px] border-ink bg-pink-bg px-4 py-3 shadow-[4px_4px_0_#1F1F1F] -rotate-[0.5deg] motion-reduce:rotate-0">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-ink shrink-0 stroke-[2.5]" />
@@ -587,7 +630,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
-              {beat === 3 && !result.voided && (
+              {beat === finalBeat && !result.voided && (
                 <div className="mb-5 flex items-center justify-between rounded-[16px] border-[3px] border-ink bg-mint-bg px-4 py-3 shadow-[3px_3px_0_#1F1F1F]">
                   <span className="font-display font-extrabold text-ink">Your points this round</span>
                   <span className="rounded-full border-2 border-ink bg-surface px-3 py-1 font-mono text-lg font-extrabold text-ink">

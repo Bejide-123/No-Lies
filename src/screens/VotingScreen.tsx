@@ -3,9 +3,10 @@ import { Check, Lock, Users } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
-import { MarkerAnnotation } from '../components/stickers/DecorativeStickers';
+import { MarkerAnnotation, StarburstSticker } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
+import { StepProgress } from '../components/states/StepProgress';
 import { TimerBar } from '../components/TimerBar';
 import { TopNav } from '../components/TopNav';
 import { PickOptionInput } from '../components/voting/PickOptionInput';
@@ -13,6 +14,7 @@ import { PickPlayerInput } from '../components/voting/PickPlayerInput';
 import { RankInput } from '../components/voting/RankInput';
 import { ScaleInput } from '../components/voting/ScaleInput';
 import { TextInput } from '../components/voting/TextInput';
+import { StatementCards } from '../components/voting/StatementCards';
 import { AuthorState } from '../components/states/AuthorState';
 import { WaitingState } from '../components/states/WaitingState';
 import { MODE_META } from '../theme/modes';
@@ -33,13 +35,22 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const roundNum = String(round.index + 1).padStart(2, '0');
   const locked = role.locked;
   const isLieDetector = round.modeId === 'LIE_DETECTOR';
+  const isWhoSaidIt = round.modeId === 'WHO_SAID_IT';
+  const isTwoTruths = round.modeId === 'TWO_TRUTHS';
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const activePlayers = room.players.filter((p) => !p.isSpectator);
-  const targetId = step.targetPlayerId;
-  const targetPlayer = role.target;
+  const targetId = isWhoSaidIt ? undefined : step.targetPlayerId;
+  const targetPlayer = isWhoSaidIt ? undefined : role.target;
   const isMyTurn = role.canAnswer;
+  const stepProgress =
+    isWhoSaidIt && !role.isTarget
+      ? {
+          done: role.progress.done,
+          total: Math.max(0, role.progress.total - 1),
+        }
+      : role.progress;
   const eligiblePlayers = activePlayers.filter((player) => {
     if (!player.connected) return false;
     if (step.who === 'TARGET') return player.id === targetId;
@@ -128,7 +139,7 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
         rightSlot={
           <>
             <span className="font-mono text-xs font-extrabold uppercase tracking-wider bg-surface rounded-full px-3.5 py-2 border-2 border-ink shadow-[3px_3px_0_#1F1F1F]">
-              {role.progress.done}/{role.progress.total} locked
+              {stepProgress.done}/{stepProgress.total} locked
             </span>
             <button
               type="button"
@@ -162,7 +173,11 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
             >
               <div className="flex items-start justify-between gap-4 mb-3">
                 <h1 className="font-display font-extrabold text-[clamp(1.65rem,2.6vw+0.8rem,2.65rem)] leading-[1.08] tracking-tight text-ink text-balance">
-                  {step.prompt}
+                  {isWhoSaidIt
+                    ? 'Who wrote this?'
+                    : isTwoTruths
+                      ? `${targetPlayer?.name ?? 'A player'}'s three statements`
+                      : step.prompt}
                 </h1>
                 <Mascot
                   mood={locked ? 'smug' : 'thinking'}
@@ -171,6 +186,37 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                   className="hidden sm:block rotate-3 motion-reduce:rotate-0"
                 />
               </div>
+
+              {isWhoSaidIt && (
+                <div className="mb-5 rounded-[18px] border-[3px] border-ink bg-surface px-4 py-5 text-center shadow-[4px_4px_0_#1F1F1F]">
+                  {!isMyTurn && role.isTarget && (
+                    <div className="mb-3">
+                      <StarburstSticker label="yours 😏" bg="#FFD43B" textColor="#1F1F1F" />
+                    </div>
+                  )}
+                  <p className="break-words whitespace-pre-wrap font-display text-lg font-extrabold leading-relaxed text-ink">
+                    &ldquo;{round.prompt}&rdquo;
+                  </p>
+                </div>
+              )}
+
+              {isTwoTruths && (
+                <p className="mb-4 text-center font-marker text-lg font-bold text-ink">
+                  Which one is the lie?
+                </p>
+              )}
+
+              {isTwoTruths && (
+                <div className="mb-5">
+                  <StatementCards
+                    statements={step.options ?? []}
+                    selectedIndex={draftOptionIdx}
+                    locked={locked}
+                    selectable={isMyTurn}
+                    onSelect={setDraftOptionIdx}
+                  />
+                </div>
+              )}
 
               <div className="mb-5">
                 <MarkerAnnotation
@@ -181,6 +227,8 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                         ? 'wait for your turn.'
                       : step.input === 'PICK_MANY'
                         ? 'tap every guess that matches.'
+                        : isTwoTruths
+                          ? 'pick the one you think is the lie.'
                         : 'pick one. your friends will know.'
                   }
                   arrowDirection="down-left"
@@ -190,9 +238,20 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               {!isMyTurn ? (
                 !role.me.isSpectator && role.isTarget && step.who === 'OTHERS' ? (
                   <AuthorState
-                    message={isLieDetector ? 'Poker face on 😐' : undefined}
+                    message={
+                      isWhoSaidIt
+                        ? "This one's yours. Poker face 😐"
+                        : isTwoTruths
+                          ? 'Your three. Poker face 😐'
+                          : isLieDetector
+                            ? 'Poker face on 😐'
+                            : undefined
+                    }
                     players={eligiblePlayers}
                     doneIds={round.submittedPlayerIds}
+                    countOnly={isWhoSaidIt}
+                    countLabel="locked in"
+                    progress={stepProgress}
                   />
                 ) : (
                   <WaitingState
@@ -207,20 +266,37 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                     }
                     players={eligiblePlayers}
                     doneIds={round.submittedPlayerIds}
+                    countOnly={isWhoSaidIt}
+                    countLabel="locked in"
+                    progress={stepProgress}
                   />
                 )
               ) : (
                 <>
+                  {isWhoSaidIt && (
+                    <StepProgress
+                      players={[]}
+                      doneIds={[]}
+                      countOnly
+                      countLabel="locked in"
+                      progress={stepProgress}
+                    />
+                  )}
+
                   {step.input === 'PICK_PLAYER' && (
                     <PickPlayerInput
-                      players={activePlayers}
+                      players={
+                        isWhoSaidIt
+                          ? activePlayers.filter((player) => player.id !== role.me.id)
+                          : activePlayers
+                      }
                       selectedPlayerId={draftPlayerId}
                       locked={locked}
                       onSelect={(pid) => setDraftPlayerId(pid)}
                     />
                   )}
 
-                  {step.input === 'PICK_OPTION' && (
+                  {step.input === 'PICK_OPTION' && !isTwoTruths && (
                     isLieDetector && step.who === 'TARGET' ? (
                       <div className="space-y-3">
                         <p className="rounded-xl border-2 border-ink bg-winner px-3 py-2 text-center font-mono text-xs font-extrabold uppercase tracking-wide text-ink">
@@ -384,8 +460,11 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 <div className="animate-sticker-slap w-full min-h-[56px] rounded-full bg-winner border-[3px] border-ink shadow-[4px_4px_0_#1F1F1F] px-6 py-3 flex items-center justify-center gap-2.5">
                   <Check className="h-5 w-5 text-ink stroke-[3] shrink-0" />
                   <span className="font-display font-extrabold text-base sm:text-lg text-ink text-center">
-                    Locked in. Waiting for {waitingCount} slow{' '}
-                    {waitingCount === 1 ? 'one' : 'ones'}…
+                    {isWhoSaidIt || isTwoTruths
+                      ? 'Locked in. No take-backs.'
+                      : `Locked in. Waiting for ${waitingCount} slow ${
+                          waitingCount === 1 ? 'one' : 'ones'
+                        }…`}
                   </span>
                 </div>
               ) : (

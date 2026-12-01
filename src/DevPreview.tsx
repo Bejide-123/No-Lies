@@ -38,6 +38,46 @@ export function DevPreview({
           return MOCK_ROOMS.LOBBY;
         case 'LOBBY_UNDER_MIN':
           return MOCK_ROOMS.LOBBY_UNDER_MIN;
+        case 'WHO_SAID_IT_VOTER':
+          return MOCK_ROOMS.WHO_SAID_IT_VOTER;
+        case 'WHO_SAID_IT_INTRO':
+          return MOCK_ROOMS.WHO_SAID_IT_INTRO;
+        case 'WHO_SAID_IT_VOTER_LOCKED':
+          return MOCK_ROOMS.WHO_SAID_IT_VOTER_LOCKED;
+        case 'WHO_SAID_IT_AUTHOR':
+          return MOCK_ROOMS.WHO_SAID_IT_AUTHOR;
+        case 'WHO_SAID_IT_SPECTATOR':
+          return MOCK_ROOMS.WHO_SAID_IT_SPECTATOR;
+        case 'WHO_SAID_IT_LONG_CONFESSION':
+          return MOCK_ROOMS.WHO_SAID_IT_LONG_CONFESSION;
+        case 'WHO_SAID_IT_REVEAL_MIXED':
+          return MOCK_ROOMS.WHO_SAID_IT_REVEAL_MIXED;
+        case 'WHO_SAID_IT_REVEAL_NONE_FOOLED':
+          return MOCK_ROOMS.WHO_SAID_IT_REVEAL_NONE_FOOLED;
+        case 'WHO_SAID_IT_REVEAL_EVERYONE_FOOLED':
+          return MOCK_ROOMS.WHO_SAID_IT_REVEAL_EVERYONE_FOOLED;
+        case 'WHO_SAID_IT_REVEAL_NO_VOTES':
+          return MOCK_ROOMS.WHO_SAID_IT_REVEAL_NO_VOTES;
+        case 'TWO_TRUTHS_VOTER':
+          return MOCK_ROOMS.TWO_TRUTHS_VOTER;
+        case 'TWO_TRUTHS_INTRO':
+          return MOCK_ROOMS.TWO_TRUTHS_INTRO;
+        case 'TWO_TRUTHS_VOTER_LOCKED':
+          return MOCK_ROOMS.TWO_TRUTHS_VOTER_LOCKED;
+        case 'TWO_TRUTHS_AUTHOR':
+          return MOCK_ROOMS.TWO_TRUTHS_AUTHOR;
+        case 'TWO_TRUTHS_SPECTATOR':
+          return MOCK_ROOMS.TWO_TRUTHS_SPECTATOR;
+        case 'TWO_TRUTHS_LONG_STATEMENTS':
+          return MOCK_ROOMS.TWO_TRUTHS_LONG_STATEMENTS;
+        case 'TWO_TRUTHS_REVEAL_MIXED':
+          return MOCK_ROOMS.TWO_TRUTHS_REVEAL_MIXED;
+        case 'TWO_TRUTHS_REVEAL_NONE_FOOLED':
+          return MOCK_ROOMS.TWO_TRUTHS_REVEAL_NONE_FOOLED;
+        case 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED':
+          return MOCK_ROOMS.TWO_TRUTHS_REVEAL_EVERYONE_FOOLED;
+        case 'TWO_TRUTHS_REVEAL_NO_VOTES':
+          return MOCK_ROOMS.TWO_TRUTHS_REVEAL_NO_VOTES;
         case 'COLLECT_WHO_SAID_IT':
           return MOCK_ROOMS.COLLECT_WHO_SAID_IT;
         case 'COLLECT_WHO_SAID_IT_SUBMITTED':
@@ -94,14 +134,37 @@ export function DevPreview({
       }
     })();
 
-    const fixedPlayerId =
-      route === 'COLLECT_SPECTATOR'
-        ? 'p7'
-        : route === 'LIE_DETECTOR_WATCHER' || route === 'LIE_DETECTOR_VOTER'
-        ? 'p2'
-        : route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_HOT_SEAT'
-          ? 'p1'
-          : undefined;
+    let fixedPlayerId: string | undefined;
+    if (
+      route === 'COLLECT_SPECTATOR' ||
+      route === 'WHO_SAID_IT_SPECTATOR' ||
+      route === 'TWO_TRUTHS_SPECTATOR'
+    ) {
+      fixedPlayerId = 'p7';
+    } else if (route === 'WHO_SAID_IT_AUTHOR') {
+      fixedPlayerId = 'p3';
+    } else if (
+      route === 'TWO_TRUTHS_AUTHOR' ||
+      route === 'WHO_SAID_IT_REVEAL_MIXED' ||
+      route === 'TWO_TRUTHS_REVEAL_MIXED' ||
+      route === 'LIE_DETECTOR_TARGET' ||
+      route === 'LIE_DETECTOR_HOT_SEAT'
+    ) {
+      fixedPlayerId = 'p1';
+    } else if (
+      route === 'WHO_SAID_IT_VOTER' ||
+      route === 'WHO_SAID_IT_INTRO' ||
+      route === 'WHO_SAID_IT_VOTER_LOCKED' ||
+      route === 'WHO_SAID_IT_LONG_CONFESSION' ||
+      route === 'TWO_TRUTHS_VOTER' ||
+      route === 'TWO_TRUTHS_INTRO' ||
+      route === 'TWO_TRUTHS_VOTER_LOCKED' ||
+      route === 'TWO_TRUTHS_LONG_STATEMENTS' ||
+      route === 'LIE_DETECTOR_WATCHER' ||
+      route === 'LIE_DETECTOR_VOTER'
+    ) {
+      fixedPlayerId = 'p2';
+    }
     const meId =
       fixedPlayerId ??
       (viewAsHost ? base.hostId : (base.players[1]?.id ?? base.hostId));
@@ -147,7 +210,27 @@ export function DevPreview({
     onNext: () => {
       if (route === 'ROUND_INTRO') onRouteChange('STEP_PICK_PLAYER');
       else if (route.startsWith('COLLECT_')) onRouteChange('ROUND_INTRO');
-      else if (route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_WATCHER') {
+      else if (route === 'WHO_SAID_IT_INTRO') onRouteChange('WHO_SAID_IT_VOTER');
+      else if (route === 'TWO_TRUTHS_INTRO') onRouteChange('TWO_TRUTHS_VOTER');
+      else if (
+        route === 'WHO_SAID_IT_VOTER' ||
+        route === 'WHO_SAID_IT_VOTER_LOCKED' ||
+        route === 'WHO_SAID_IT_AUTHOR' ||
+        route === 'WHO_SAID_IT_SPECTATOR' ||
+        route === 'WHO_SAID_IT_LONG_CONFESSION'
+      ) {
+        onRouteChange('WHO_SAID_IT_REVEAL_MIXED');
+      } else if (
+        route === 'TWO_TRUTHS_VOTER' ||
+        route === 'TWO_TRUTHS_VOTER_LOCKED' ||
+        route === 'TWO_TRUTHS_AUTHOR' ||
+        route === 'TWO_TRUTHS_SPECTATOR' ||
+        route === 'TWO_TRUTHS_LONG_STATEMENTS'
+      ) {
+        onRouteChange('TWO_TRUTHS_REVEAL_MIXED');
+      } else if (route.startsWith('WHO_SAID_IT_REVEAL_') || route.startsWith('TWO_TRUTHS_REVEAL_')) {
+        onRouteChange('SUMMARY');
+      } else if (route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_WATCHER') {
         onRouteChange('LIE_DETECTOR_REVEAL_TRUTH');
       } else if (route === 'LIE_DETECTOR_VOTER' || route === 'LIE_DETECTOR_HOT_SEAT') {
         onRouteChange('LIE_DETECTOR_REVEAL_LIE');
@@ -199,6 +282,17 @@ export function DevPreview({
     case 'LOBBY':
     case 'LOBBY_UNDER_MIN':
       return <LobbyScreen room={room} actions={actions} />;
+    case 'WHO_SAID_IT_VOTER':
+    case 'WHO_SAID_IT_VOTER_LOCKED':
+    case 'WHO_SAID_IT_AUTHOR':
+    case 'WHO_SAID_IT_SPECTATOR':
+    case 'WHO_SAID_IT_LONG_CONFESSION':
+    case 'TWO_TRUTHS_VOTER':
+    case 'TWO_TRUTHS_VOTER_LOCKED':
+    case 'TWO_TRUTHS_AUTHOR':
+    case 'TWO_TRUTHS_SPECTATOR':
+    case 'TWO_TRUTHS_LONG_STATEMENTS':
+      return <VotingScreen room={room} actions={actions} />;
     case 'COLLECT_WHO_SAID_IT':
     case 'COLLECT_WHO_SAID_IT_SUBMITTED':
     case 'COLLECT_TWO_TRUTHS':
@@ -211,6 +305,8 @@ export function DevPreview({
     case 'COLLECT_LONG_TEXT':
       return <CollectScreen room={room} actions={actions} />;
     case 'ROUND_INTRO':
+    case 'WHO_SAID_IT_INTRO':
+    case 'TWO_TRUTHS_INTRO':
       return <RoundIntroScreen room={room} actions={actions} />;
     case 'STEP_PICK_PLAYER':
     case 'STEP_PICK_OPTION':
@@ -226,6 +322,14 @@ export function DevPreview({
     case 'LIE_DETECTOR_REVEAL_TRUTH':
     case 'LIE_DETECTOR_REVEAL_LIE':
     case 'LIE_DETECTOR_REVEAL_VOIDED':
+    case 'WHO_SAID_IT_REVEAL_MIXED':
+    case 'WHO_SAID_IT_REVEAL_NONE_FOOLED':
+    case 'WHO_SAID_IT_REVEAL_EVERYONE_FOOLED':
+    case 'WHO_SAID_IT_REVEAL_NO_VOTES':
+    case 'TWO_TRUTHS_REVEAL_MIXED':
+    case 'TWO_TRUTHS_REVEAL_NONE_FOOLED':
+    case 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED':
+    case 'TWO_TRUTHS_REVEAL_NO_VOTES':
       return <RevealScreen room={room} actions={actions} />;
     case 'SUMMARY':
       return (

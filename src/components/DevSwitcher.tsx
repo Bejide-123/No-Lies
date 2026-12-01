@@ -8,6 +8,26 @@ export type PreviewRoute =
   | 'JOIN_ROOM'
   | 'LOBBY'
   | 'LOBBY_UNDER_MIN'
+  | 'WHO_SAID_IT_VOTER'
+  | 'WHO_SAID_IT_INTRO'
+  | 'WHO_SAID_IT_VOTER_LOCKED'
+  | 'WHO_SAID_IT_AUTHOR'
+  | 'WHO_SAID_IT_SPECTATOR'
+  | 'WHO_SAID_IT_LONG_CONFESSION'
+  | 'WHO_SAID_IT_REVEAL_MIXED'
+  | 'WHO_SAID_IT_REVEAL_NONE_FOOLED'
+  | 'WHO_SAID_IT_REVEAL_EVERYONE_FOOLED'
+  | 'WHO_SAID_IT_REVEAL_NO_VOTES'
+  | 'TWO_TRUTHS_VOTER'
+  | 'TWO_TRUTHS_INTRO'
+  | 'TWO_TRUTHS_VOTER_LOCKED'
+  | 'TWO_TRUTHS_AUTHOR'
+  | 'TWO_TRUTHS_SPECTATOR'
+  | 'TWO_TRUTHS_LONG_STATEMENTS'
+  | 'TWO_TRUTHS_REVEAL_MIXED'
+  | 'TWO_TRUTHS_REVEAL_NONE_FOOLED'
+  | 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED'
+  | 'TWO_TRUTHS_REVEAL_NO_VOTES'
   | 'COLLECT_WHO_SAID_IT'
   | 'COLLECT_WHO_SAID_IT_SUBMITTED'
   | 'COLLECT_TWO_TRUTHS'
@@ -35,12 +55,36 @@ export type PreviewRoute =
   | 'SUMMARY'
   | 'SHARE_CARD';
 
-export const ROUTE_LABELS: { id: PreviewRoute; label: string; group: 'Pre-Game' | 'In-Game' | 'End' }[] = [
+export const ROUTE_LABELS: {
+  id: PreviewRoute;
+  label: string;
+  group: 'Pre-Game' | 'In-Game' | 'End' | 'Who Said It' | 'Two Truths';
+}[] = [
   { id: 'LANDING', label: 'Landing', group: 'Pre-Game' },
   { id: 'CREATE_ROOM', label: 'Create Room', group: 'Pre-Game' },
   { id: 'JOIN_ROOM', label: 'Join Room', group: 'Pre-Game' },
   { id: 'LOBBY', label: 'Lobby (6 players)', group: 'In-Game' },
   { id: 'LOBBY_UNDER_MIN', label: 'Lobby (<3 players)', group: 'In-Game' },
+  { id: 'WHO_SAID_IT_VOTER', label: 'Voter', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_INTRO', label: 'Round intro', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_VOTER_LOCKED', label: 'Voter · Locked', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_AUTHOR', label: 'Author', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_SPECTATOR', label: 'Spectator', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_LONG_CONFESSION', label: 'Long confession', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_REVEAL_MIXED', label: 'Reveal · Some fooled', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_REVEAL_NONE_FOOLED', label: 'Reveal · Nobody fooled', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_REVEAL_EVERYONE_FOOLED', label: 'Reveal · Everyone fooled', group: 'Who Said It' },
+  { id: 'WHO_SAID_IT_REVEAL_NO_VOTES', label: 'Reveal · No votes', group: 'Who Said It' },
+  { id: 'TWO_TRUTHS_VOTER', label: 'Voter', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_INTRO', label: 'Round intro', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_VOTER_LOCKED', label: 'Voter · Locked', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_AUTHOR', label: 'Author', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_SPECTATOR', label: 'Spectator', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_LONG_STATEMENTS', label: 'Long statements', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_REVEAL_MIXED', label: 'Reveal · Some fooled', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_REVEAL_NONE_FOOLED', label: 'Reveal · Nobody fooled', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED', label: 'Reveal · Everyone fooled', group: 'Two Truths' },
+  { id: 'TWO_TRUTHS_REVEAL_NO_VOTES', label: 'Reveal · No votes', group: 'Two Truths' },
   { id: 'COLLECT_WHO_SAID_IT', label: 'Collect · Who Said It', group: 'In-Game' },
   { id: 'COLLECT_WHO_SAID_IT_SUBMITTED', label: 'Collect · Who Said It saved', group: 'In-Game' },
   { id: 'COLLECT_TWO_TRUTHS', label: 'Collect · Two Truths', group: 'In-Game' },
@@ -112,7 +156,7 @@ export const DevSwitcher: React.FC<DevSwitcherProps> = ({
             </button>
           </div>
 
-          {(['Pre-Game', 'In-Game', 'End'] as const).map((group) => (
+          {(['Pre-Game', 'In-Game', 'Who Said It', 'Two Truths', 'End'] as const).map((group) => (
             <div key={group} className="space-y-1.5">
               <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
                 {group}

@@ -17,8 +17,17 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
   const meta = MODE_META[round.modeId];
   const modeInfo = MODE_INFO[round.modeId];
-  const hotSeatPlayer = round.targetId
+  const isHotSeatMode =
+    round.modeId === 'LIE_DETECTOR' || round.modeId === 'WHO_KNOWS_WHO';
+  const publicTargetId =
+    round.modeId === 'TWO_TRUTHS'
+      ? round.targetId ?? round.steps[0]?.targetPlayerId
+      : undefined;
+  const hotSeatPlayer = isHotSeatMode && round.targetId
     ? room.players.find((player) => player.id === round.targetId)
+    : undefined;
+  const twoTruthsAuthor = publicTargetId
+    ? room.players.find((player) => player.id === publicTargetId)
     : undefined;
   const isHost = room.meId === room.hostId;
   const roundNum = String(round.index + 1).padStart(2, '0');
@@ -74,14 +83,24 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
               <div className="space-y-1">
                 <p className="text-base sm:text-lg font-bold text-ink max-w-md mx-auto leading-relaxed">
-                  {modeInfo.tagline}
+                  {round.modeId === 'WHO_SAID_IT'
+                    ? '💬 A confession is coming…'
+                    : round.modeId === 'TWO_TRUTHS'
+                      ? `🤥 ${twoTruthsAuthor?.name ?? 'A player'}'s three statements are up`
+                      : modeInfo.tagline}
                 </p>
-                {round.targetId && (
+                {isHotSeatMode && round.targetId && (
                   <p className="font-display font-extrabold text-ink">
                     🕵️ {hotSeatPlayer?.name ?? 'A player'} is in the hot seat
                   </p>
                 )}
-                <MarkerAnnotation text="no hiding!" arrowDirection="down-left" className="justify-center" />
+                {round.modeId !== 'WHO_SAID_IT' && (
+                  <MarkerAnnotation
+                    text="no hiding!"
+                    arrowDirection="down-left"
+                    className="justify-center"
+                  />
+                )}
               </div>
 
               <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">

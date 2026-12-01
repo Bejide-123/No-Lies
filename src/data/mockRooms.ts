@@ -25,6 +25,16 @@ const LIE_DETECTOR_CONFIG: RoomConfig = {
   modes: ['LIE_DETECTOR'],
 };
 
+const WHO_SAID_IT_CONFIG: RoomConfig = {
+  ...DEFAULT_CONFIG,
+  modes: ['WHO_SAID_IT'],
+};
+
+const TWO_TRUTHS_CONFIG: RoomConfig = {
+  ...DEFAULT_CONFIG,
+  modes: ['TWO_TRUTHS'],
+};
+
 const LIE_DETECTOR_HOT_SEAT_OPTIONS = [
   "Say YES (and it's true)",
   "Say YES (but I'm lying)",
@@ -90,9 +100,271 @@ function collectFixture({
   };
 }
 
+const WHO_SAID_IT_CONFESSION =
+  'I once practiced a whole conversation in my head and still said the wrong thing.';
+const WHO_SAID_IT_LONG_CONFESSION =
+  'I once pretended to understand a board game all afternoon because I was too shy to ask for the rules again, then somehow became the person explaining it.';
+const TWO_TRUTHS_STATEMENTS = [
+  'I have visited three countries.',
+  'I can make a perfect pot of jollof.',
+  'I once slept through a fire alarm.',
+];
+const TWO_TRUTHS_LONG_STATEMENTS = [
+  'I once crossed the city before sunrise to surprise a friend with breakfast on their birthday.',
+  'I can remember the lyrics to dozens of old songs but always forget why I walked into a room.',
+  'I have never eaten jollof rice at a wedding and gone back for a second plate.',
+];
+
+function whoSaidItFixture({
+  meId = 'p2',
+  locked = false,
+  confession = WHO_SAID_IT_CONFESSION,
+}: {
+  meId?: string;
+  locked?: boolean;
+  confession?: string;
+} = {}): RoomView {
+  const authorId = 'p3';
+  const isAuthor = meId === authorId;
+  const isSpectator = meId === COLLECT_SPECTATOR.id;
+  const players = isSpectator
+    ? [...MOCK_PLAYERS, COLLECT_SPECTATOR]
+    : MOCK_PLAYERS;
+  const submittedPlayerIds = locked
+    ? ['p2', 'p4']
+    : isAuthor
+      ? ['p2', 'p4']
+      : ['p4'];
+
+  return {
+    code: 'XK7P',
+    meId,
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: WHO_SAID_IT_CONFIG,
+    players,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 5,
+      modeId: 'WHO_SAID_IT',
+      prompt: confession,
+      scoring: 'GUESS_AUTHOR',
+      steps: [
+        {
+          input: 'PICK_PLAYER',
+          prompt: `🕵️ Who wrote this? “${confession}”`,
+          ...(isAuthor
+            ? { targetPlayerId: authorId, who: 'OTHERS' as const }
+            : { who: 'ALL' as const }),
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      ...(isAuthor ? { targetId: authorId } : {}),
+      submittedPlayerIds,
+      ...(locked ? { mySubmission: { kind: 'PLAYER' as const, playerId: 'p3' } } : {}),
+    },
+    history: [],
+  };
+}
+
+function twoTruthsFixture({
+  meId = 'p2',
+  locked = false,
+  statements = TWO_TRUTHS_STATEMENTS,
+}: {
+  meId?: string;
+  locked?: boolean;
+  statements?: string[];
+} = {}): RoomView {
+  const authorId = 'p1';
+  const isAuthor = meId === authorId;
+  const isSpectator = meId === COLLECT_SPECTATOR.id;
+  const players = isSpectator
+    ? [...MOCK_PLAYERS, COLLECT_SPECTATOR]
+    : MOCK_PLAYERS;
+  const prompt = `🤥 ${MOCK_PLAYERS[0].name}'s three statements. Which one is the lie?`;
+
+  return {
+    code: 'XK7P',
+    meId,
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: TWO_TRUTHS_CONFIG,
+    players,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 5,
+      modeId: 'TWO_TRUTHS',
+      prompt,
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt,
+          options: statements,
+          targetPlayerId: authorId,
+          who: 'OTHERS',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      targetId: authorId,
+      submittedPlayerIds: locked || isAuthor ? ['p2', 'p4'] : ['p3', 'p4'],
+      ...(locked ? { mySubmission: { kind: 'OPTION' as const, index: 1 } } : {}),
+    },
+    history: [],
+  };
+}
+
+function whoSaidItIntroFixture(): RoomView {
+  return { ...whoSaidItFixture(), phase: 'ROUND_INTRO' };
+}
+
+function twoTruthsIntroFixture(): RoomView {
+  return { ...twoTruthsFixture(), phase: 'ROUND_INTRO' };
+}
+
+type WsiRevealKind = 'MIXED' | 'NONE_FOOLED' | 'EVERYONE_FOOLED' | 'NO_VOTES';
+
+function whoSaidItReveal(kind: WsiRevealKind): RoomView {
+  const authorId = 'p1';
+  const voterIds = kind === 'NO_VOTES' ? [] : ['p2', 'p3', 'p4', 'p5', 'p6'];
+  const correctIds =
+    kind === 'MIXED'
+      ? ['p2', 'p3', 'p4']
+      : kind === 'NONE_FOOLED'
+        ? voterIds
+        : [];
+  const fooledCount = voterIds.length - correctIds.length;
+  const scoreDelta: Record<string, number> = { [authorId]: fooledCount };
+  MOCK_PLAYERS.filter((player) => player.id !== authorId).forEach((player) => {
+    scoreDelta[player.id] = correctIds.includes(player.id) ? 1 : 0;
+  });
+  const tally: Record<string, number> =
+    kind === 'MIXED'
+      ? { p1: 3, p3: 1, p4: 1 }
+      : kind === 'NONE_FOOLED'
+        ? { p1: 5 }
+        : kind === 'EVERYONE_FOOLED'
+          ? { p2: 2, p3: 2, p4: 1 }
+          : {};
+  const round = whoSaidItFixture({ meId: 'p2' }).round;
+  if (!round) throw new Error('Who Said It reveal fixture requires a round.');
+  round.steps[0] = {
+    ...round.steps[0],
+    targetPlayerId: authorId,
+    who: 'OTHERS',
+  };
+  round.targetId = authorId;
+  round.submittedPlayerIds = voterIds;
+
+  return {
+    code: 'XK7P',
+    meId: kind === 'MIXED' ? authorId : 'p2',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: WHO_SAID_IT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 260, p2: 220, p3: 280, p4: 190, p5: 230, p6: 170 },
+    round,
+    lastResult: {
+      roundIndex: 5,
+      modeId: 'WHO_SAID_IT',
+      prompt: WHO_SAID_IT_CONFESSION,
+      tally,
+      winnerKeys: [authorId],
+      texts: [{ text: WHO_SAID_IT_CONFESSION, authorId }],
+      correctKey: authorId,
+      targetId: authorId,
+      scoreDelta,
+    },
+    history: [],
+  };
+}
+
+type TwoTruthsRevealKind = 'MIXED' | 'NONE_FOOLED' | 'EVERYONE_FOOLED' | 'NO_VOTES';
+
+function twoTruthsReveal(kind: TwoTruthsRevealKind): RoomView {
+  const authorId = 'p1';
+  const voterIds = kind === 'NO_VOTES' ? [] : ['p2', 'p3', 'p4', 'p5', 'p6'];
+  const correctIds =
+    kind === 'MIXED'
+      ? ['p2', 'p4']
+      : kind === 'NONE_FOOLED'
+        ? voterIds
+        : [];
+  const fooledCount = voterIds.length - correctIds.length;
+  const scoreDelta: Record<string, number> = { [authorId]: fooledCount };
+  MOCK_PLAYERS.filter((player) => player.id !== authorId).forEach((player) => {
+    scoreDelta[player.id] = correctIds.includes(player.id) ? 1 : 0;
+  });
+  const tally: Record<string, number> =
+    kind === 'MIXED'
+      ? { '0': 2, '1': 2, '2': 1 }
+      : kind === 'NONE_FOOLED'
+        ? { '1': 5 }
+        : kind === 'EVERYONE_FOOLED'
+          ? { '0': 2, '2': 3 }
+          : {};
+  const round = twoTruthsFixture().round;
+  if (!round) throw new Error('Two Truths reveal fixture requires a round.');
+  round.submittedPlayerIds = voterIds;
+
+  return {
+    code: 'XK7P',
+    meId: kind === 'MIXED' ? authorId : 'p2',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: TWO_TRUTHS_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 260, p2: 220, p3: 280, p4: 190, p5: 230, p6: 170 },
+    round,
+    lastResult: {
+      roundIndex: 5,
+      modeId: 'TWO_TRUTHS',
+      prompt: `🤥 ${MOCK_PLAYERS[0].name}'s three statements. Which one is the lie?`,
+      tally,
+      winnerKeys: ['1'],
+      correctKey: '1',
+      targetId: authorId,
+      scoreDelta,
+    },
+    history: [],
+  };
+}
+
 export type MockRoomKey =
   | 'LOBBY'
   | 'LOBBY_UNDER_MIN'
+  | 'WHO_SAID_IT_VOTER'
+  | 'WHO_SAID_IT_INTRO'
+  | 'WHO_SAID_IT_VOTER_LOCKED'
+  | 'WHO_SAID_IT_AUTHOR'
+  | 'WHO_SAID_IT_SPECTATOR'
+  | 'WHO_SAID_IT_LONG_CONFESSION'
+  | 'WHO_SAID_IT_REVEAL_MIXED'
+  | 'WHO_SAID_IT_REVEAL_NONE_FOOLED'
+  | 'WHO_SAID_IT_REVEAL_EVERYONE_FOOLED'
+  | 'WHO_SAID_IT_REVEAL_NO_VOTES'
+  | 'TWO_TRUTHS_VOTER'
+  | 'TWO_TRUTHS_INTRO'
+  | 'TWO_TRUTHS_VOTER_LOCKED'
+  | 'TWO_TRUTHS_AUTHOR'
+  | 'TWO_TRUTHS_SPECTATOR'
+  | 'TWO_TRUTHS_LONG_STATEMENTS'
+  | 'TWO_TRUTHS_REVEAL_MIXED'
+  | 'TWO_TRUTHS_REVEAL_NONE_FOOLED'
+  | 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED'
+  | 'TWO_TRUTHS_REVEAL_NO_VOTES'
   | 'COLLECT_WHO_SAID_IT'
   | 'COLLECT_WHO_SAID_IT_SUBMITTED'
   | 'COLLECT_TWO_TRUTHS'
@@ -120,6 +392,32 @@ export type MockRoomKey =
   | 'SUMMARY';
 
 export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
+  WHO_SAID_IT_VOTER: whoSaidItFixture(),
+  WHO_SAID_IT_INTRO: whoSaidItIntroFixture(),
+  WHO_SAID_IT_VOTER_LOCKED: whoSaidItFixture({ locked: true }),
+  WHO_SAID_IT_AUTHOR: whoSaidItFixture({ meId: 'p3' }),
+  WHO_SAID_IT_SPECTATOR: whoSaidItFixture({ meId: COLLECT_SPECTATOR.id }),
+  WHO_SAID_IT_LONG_CONFESSION: whoSaidItFixture({
+    confession: WHO_SAID_IT_LONG_CONFESSION,
+  }),
+  WHO_SAID_IT_REVEAL_MIXED: whoSaidItReveal('MIXED'),
+  WHO_SAID_IT_REVEAL_NONE_FOOLED: whoSaidItReveal('NONE_FOOLED'),
+  WHO_SAID_IT_REVEAL_EVERYONE_FOOLED: whoSaidItReveal('EVERYONE_FOOLED'),
+  WHO_SAID_IT_REVEAL_NO_VOTES: whoSaidItReveal('NO_VOTES'),
+
+  TWO_TRUTHS_VOTER: twoTruthsFixture(),
+  TWO_TRUTHS_INTRO: twoTruthsIntroFixture(),
+  TWO_TRUTHS_VOTER_LOCKED: twoTruthsFixture({ locked: true }),
+  TWO_TRUTHS_AUTHOR: twoTruthsFixture({ meId: 'p1' }),
+  TWO_TRUTHS_SPECTATOR: twoTruthsFixture({ meId: COLLECT_SPECTATOR.id }),
+  TWO_TRUTHS_LONG_STATEMENTS: twoTruthsFixture({
+    statements: TWO_TRUTHS_LONG_STATEMENTS,
+  }),
+  TWO_TRUTHS_REVEAL_MIXED: twoTruthsReveal('MIXED'),
+  TWO_TRUTHS_REVEAL_NONE_FOOLED: twoTruthsReveal('NONE_FOOLED'),
+  TWO_TRUTHS_REVEAL_EVERYONE_FOOLED: twoTruthsReveal('EVERYONE_FOOLED'),
+  TWO_TRUTHS_REVEAL_NO_VOTES: twoTruthsReveal('NO_VOTES'),
+
   COLLECT_WHO_SAID_IT: collectFixture({
     needs: ['WHO_SAID_IT'],
     doneIds: ['p2', 'p3'],

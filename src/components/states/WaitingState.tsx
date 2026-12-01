@@ -7,12 +7,18 @@ interface WaitingStateProps {
   message: string;
   players: Player[];
   doneIds: string[];
+  countOnly?: boolean;
+  countLabel?: string;
+  progress?: { done: number; total: number };
 }
 
 export const WaitingState: React.FC<WaitingStateProps> = ({
   message,
   players,
   doneIds,
+  countOnly,
+  countLabel,
+  progress,
 }) => (
   <div
     role="status"
@@ -25,11 +31,17 @@ export const WaitingState: React.FC<WaitingStateProps> = ({
       {[0, 160, 320].map((delay) => (
         <span
           key={delay}
-          className="h-2 w-2 animate-bounce-dot rounded-full bg-ink"
+          className="h-2 w-2 animate-bounce-dot rounded-full bg-ink motion-reduce:animate-none"
           style={{ animationDelay: `${delay}ms` }}
         />
       ))}
     </span>
-    <StepProgress players={players} doneIds={doneIds} />
+    <StepProgress
+      players={players}
+      doneIds={doneIds}
+      countOnly={countOnly}
+      countLabel={countLabel}
+      progress={progress}
+    />
   </div>
 );
