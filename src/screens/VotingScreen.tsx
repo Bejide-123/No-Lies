@@ -13,7 +13,10 @@ import { PickPlayerInput } from '../components/voting/PickPlayerInput';
 import { RankInput } from '../components/voting/RankInput';
 import { ScaleInput } from '../components/voting/ScaleInput';
 import { TextInput } from '../components/voting/TextInput';
+import { AuthorState } from '../components/states/AuthorState';
+import { WaitingState } from '../components/states/WaitingState';
 import { MODE_META } from '../theme/modes';
+import { stepRole } from '../lib/stepRole';
 import type { ScreenProps, Submission } from '../types';
 import { triggerTap } from '../utils/haptics';
 
@@ -24,24 +27,35 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const step = round.steps[round.stepIndex];
   if (!step) return null;
 
+  const role = stepRole(room);
   const meta = MODE_META[round.modeId];
   const isHost = room.meId === room.hostId;
   const roundNum = String(round.index + 1).padStart(2, '0');
-  const locked = Boolean(round.mySubmission);
+  const locked = role.locked;
+  const isLieDetector = round.modeId === 'LIE_DETECTOR';
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const activePlayers = room.players.filter((p) => !p.isSpectator);
-  const waitingCount = Math.max(
-    0,
-    activePlayers.length - round.submittedPlayerIds.length
-  );
+  const targetId = step.targetPlayerId;
+  const targetPlayer = role.target;
+  const isMyTurn = role.canAnswer;
+  const eligiblePlayers = activePlayers.filter((player) => {
+    if (!player.connected) return false;
+    if (step.who === 'TARGET') return player.id === targetId;
+    if (step.who === 'OTHERS') return player.id !== targetId;
+    return true;
+  });
+  const waitingCount = Math.max(0, role.progress.total - role.progress.done);
 
   const [draftPlayerId, setDraftPlayerId] = useState<string | undefined>(
     round.mySubmission?.kind === 'PLAYER' ? round.mySubmission.playerId : undefined
   );
   const [draftOptionIdx, setDraftOptionIdx] = useState<number | undefined>(
     round.mySubmission?.kind === 'OPTION' ? round.mySubmission.index : undefined
+  );
+  const [draftManyIndexes, setDraftManyIndexes] = useState<number[]>(() =>
+    round.mySubmission?.kind === 'MANY' ? round.mySubmission.indexes : []
   );
   const [draftScale, setDraftScale] = useState<1 | 2 | 3 | 4 | 5>(
     round.mySubmission?.kind === 'SCALE' ? round.mySubmission.value : 3
@@ -61,6 +75,9 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
     );
     setDraftOptionIdx(
       round.mySubmission?.kind === 'OPTION' ? round.mySubmission.index : undefined
+    );
+    setDraftManyIndexes(
+      round.mySubmission?.kind === 'MANY' ? round.mySubmission.indexes : []
     );
     setDraftScale(
       round.mySubmission?.kind === 'SCALE' ? round.mySubmission.value : 3
@@ -83,6 +100,8 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
         return draftOptionIdx !== undefined
           ? { kind: 'OPTION', index: draftOptionIdx }
           : null;
+      case 'PICK_MANY':
+        return { kind: 'MANY', indexes: draftManyIndexes };
       case 'SCALE':
         return { kind: 'SCALE', value: draftScale };
       case 'TEXT':
@@ -96,7 +115,7 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
     }
   };
 
-  const pendingSubmission = buildSubmission();
+  const pendingSubmission = isMyTurn ? buildSubmission() : null;
 
   return (
     <div
@@ -109,7 +128,7 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
         rightSlot={
           <>
             <span className="font-mono text-xs font-extrabold uppercase tracking-wider bg-surface rounded-full px-3.5 py-2 border-2 border-ink shadow-[3px_3px_0_#1F1F1F]">
-              {round.submittedPlayerIds.length}/{activePlayers.length} locked
+              {role.progress.done}/{role.progress.total} locked
             </span>
             <button
               type="button"
@@ -155,58 +174,213 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
               <div className="mb-5">
                 <MarkerAnnotation
-                  text={locked ? 'locked in. no take-backs.' : 'pick one. your friends will know.'}
+                  text={
+                    locked
+                      ? 'locked in. no take-backs.'
+                      : !isMyTurn
+                        ? 'wait for your turn.'
+                      : step.input === 'PICK_MANY'
+                        ? 'tap every guess that matches.'
+                        : 'pick one. your friends will know.'
+                  }
                   arrowDirection="down-left"
                 />
               </div>
 
-              {step.input === 'PICK_PLAYER' && (
-                <PickPlayerInput
-                  players={activePlayers}
-                  selectedPlayerId={draftPlayerId}
-                  locked={locked}
-                  onSelect={(pid) => setDraftPlayerId(pid)}
-                />
-              )}
+              {!isMyTurn ? (
+                !role.me.isSpectator && role.isTarget && step.who === 'OTHERS' ? (
+                  <AuthorState
+                    message={isLieDetector ? 'Poker face on 😐' : undefined}
+                    players={eligiblePlayers}
+                    doneIds={round.submittedPlayerIds}
+                  />
+                ) : (
+                  <WaitingState
+                    message={
+                      step.who === 'TARGET'
+                        ? isLieDetector
+                          ? `🕵️ ${targetPlayer?.name ?? 'The target player'} is cooking up an alibi…`
+                          : `Waiting for ${targetPlayer?.name ?? 'the target player'} to answer…`
+                        : targetPlayer
+                          ? `Watching ${targetPlayer.name} and the table…`
+                          : "You're watching this round…"
+                    }
+                    players={eligiblePlayers}
+                    doneIds={round.submittedPlayerIds}
+                  />
+                )
+              ) : (
+                <>
+                  {step.input === 'PICK_PLAYER' && (
+                    <PickPlayerInput
+                      players={activePlayers}
+                      selectedPlayerId={draftPlayerId}
+                      locked={locked}
+                      onSelect={(pid) => setDraftPlayerId(pid)}
+                    />
+                  )}
 
-              {step.input === 'PICK_OPTION' && (
-                <PickOptionInput
-                  options={step.options ?? []}
-                  selectedIndex={draftOptionIdx}
-                  locked={locked}
-                  onSelect={(idx) => setDraftOptionIdx(idx)}
-                />
-              )}
+                  {step.input === 'PICK_OPTION' && (
+                    isLieDetector && step.who === 'TARGET' ? (
+                      <div className="space-y-3">
+                        <p className="rounded-xl border-2 border-ink bg-winner px-3 py-2 text-center font-mono text-xs font-extrabold uppercase tracking-wide text-ink">
+                          Only you can see this
+                        </p>
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-2 text-center">
+                          <span aria-hidden="true" />
+                          <span className="font-mono text-xs font-extrabold uppercase">YES</span>
+                          <span className="font-mono text-xs font-extrabold uppercase">NO</span>
+                          {[
+                            { label: 'TRUE', indexes: [0, 2] },
+                            { label: 'LYING', indexes: [1, 3] },
+                          ].map(({ label, indexes }) => (
+                            <React.Fragment key={label}>
+                              <span className="self-center font-mono text-[10px] font-extrabold uppercase">
+                                {label}
+                              </span>
+                              {indexes.map((index) => {
+                                const option = step.options?.[index];
+                                if (option === undefined) return null;
+                                const selected = draftOptionIdx === index;
+                                return (
+                                  <button
+                                    key={index}
+                                    type="button"
+                                    disabled={locked}
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                      triggerTap();
+                                      setDraftOptionIdx(index);
+                                    }}
+                                    className={`min-h-[76px] rounded-[16px] border-[3px] border-ink p-3 text-left font-bold text-ink shadow-[3px_3px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:cursor-default ${
+                                      selected ? 'bg-winner' : 'bg-surface'
+                                    }`}
+                                  >
+                                    {option}
+                                  </button>
+                                );
+                              })}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    ) : isLieDetector && step.who === 'OTHERS' ? (
+                      <div className="space-y-4">
+                        <div className="rounded-[18px] border-[3px] border-ink bg-winner px-4 py-4 text-center shadow-[4px_4px_0_#1F1F1F]">
+                          <span className="inline-block -rotate-2 rounded-[12px] border-[3px] border-ink bg-surface px-5 py-1 font-display text-4xl font-extrabold shadow-[3px_3px_0_#1F1F1F]">
+                            {step.prompt.match(/\b(YES|NO)\b/i)?.[1]?.toUpperCase() ?? 'CLAIM'}
+                          </span>
+                          <p className="mt-3 break-words font-display text-lg font-extrabold text-ink">
+                            {step.prompt}
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {(step.options ?? []).map((option, index) => {
+                            const selected = draftOptionIdx === index;
+                            return (
+                              <button
+                                key={`${index}-${option}`}
+                                type="button"
+                                disabled={locked}
+                                aria-pressed={selected}
+                                onClick={() => {
+                                  triggerTap();
+                                  setDraftOptionIdx(index);
+                                }}
+                                className={`min-h-[76px] rounded-[18px] border-[3px] border-ink px-4 py-4 font-display text-lg font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:cursor-default ${
+                                  selected ? 'bg-winner' : 'bg-surface'
+                                }`}
+                              >
+                                {option}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <PickOptionInput
+                        options={step.options ?? []}
+                        selectedIndex={draftOptionIdx}
+                        locked={locked}
+                        onSelect={(idx) => setDraftOptionIdx(idx)}
+                      />
+                    )
+                  )}
 
-              {step.input === 'SCALE' && (
-                <ScaleInput
-                  value={draftScale}
-                  locked={locked}
-                  onChange={(val) => setDraftScale(val)}
-                />
-              )}
+                  {step.input === 'PICK_MANY' && (
+                    <div className="flex flex-col gap-3.5">
+                      <p className="font-marker text-base text-ink">
+                        Select every guess that matches the real answer.
+                      </p>
+                      {(step.options ?? []).map((option, index) => {
+                        const selected = draftManyIndexes.includes(index);
+                        return (
+                          <button
+                            key={`${index}-${option}`}
+                            type="button"
+                            disabled={locked}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              triggerTap();
+                              setDraftManyIndexes((current) =>
+                                selected
+                                  ? current.filter((value) => value !== index)
+                                  : [...current, index]
+                              );
+                            }}
+                            className={`flex min-h-[64px] w-full items-center justify-between gap-4 rounded-[18px] border-[3px] border-ink px-4 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:cursor-default ${
+                              selected
+                                ? 'translate-x-[3px] translate-y-[3px] bg-winner shadow-none'
+                                : 'bg-surface shadow-[4px_4px_0_#1F1F1F] hover:-translate-y-0.5'
+                            }`}
+                          >
+                            <span className="font-sans text-base font-bold text-ink">
+                              {option}
+                            </span>
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink ${
+                                selected ? 'bg-ink text-white' : 'bg-cream text-ink'
+                              }`}
+                            >
+                              {selected && <Check className="h-4 w-4 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
-              {step.input === 'TEXT' && (
-                <TextInput
-                  value={draftText}
-                  locked={locked}
-                  onChange={(txt) => setDraftText(txt)}
-                />
-              )}
+                  {step.input === 'SCALE' && (
+                    <ScaleInput
+                      value={draftScale}
+                      locked={locked}
+                      onChange={(val) => setDraftScale(val)}
+                    />
+                  )}
 
-              {step.input === 'RANK' && (
-                <RankInput
-                  options={step.options ?? []}
-                  order={draftRank}
-                  locked={locked}
-                  onReorder={(nextOrder) => setDraftRank(nextOrder)}
-                />
+                  {step.input === 'TEXT' && (
+                    <TextInput
+                      value={draftText}
+                      locked={locked}
+                      onChange={(txt) => setDraftText(txt)}
+                    />
+                  )}
+
+                  {step.input === 'RANK' && (
+                    <RankInput
+                      options={step.options ?? []}
+                      order={draftRank}
+                      locked={locked}
+                      onReorder={(nextOrder) => setDraftRank(nextOrder)}
+                    />
+                  )}
+                </>
               )}
             </GameCard>
 
             {/* Bottom Submit or Locked-In Status */}
             <div className="pt-1 flex flex-col sm:flex-row sm:items-center">
-              {locked ? (
+              {!isMyTurn ? null : locked ? (
                 <div className="animate-sticker-slap w-full min-h-[56px] rounded-full bg-winner border-[3px] border-ink shadow-[4px_4px_0_#1F1F1F] px-6 py-3 flex items-center justify-center gap-2.5">
                   <Check className="h-5 w-5 text-ink stroke-[3] shrink-0" />
                   <span className="font-display font-extrabold text-base sm:text-lg text-ink text-center">

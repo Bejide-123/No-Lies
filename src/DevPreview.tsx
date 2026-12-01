@@ -46,6 +46,20 @@ export function DevPreview({
           return MOCK_ROOMS.STEP_TEXT;
         case 'STEP_RANK':
           return MOCK_ROOMS.STEP_RANK;
+        case 'LIE_DETECTOR_TARGET':
+          return MOCK_ROOMS.LIE_DETECTOR_TARGET;
+        case 'LIE_DETECTOR_WATCHER':
+          return MOCK_ROOMS.LIE_DETECTOR_WATCHER;
+        case 'LIE_DETECTOR_VOTER':
+          return MOCK_ROOMS.LIE_DETECTOR_VOTER;
+        case 'LIE_DETECTOR_HOT_SEAT':
+          return MOCK_ROOMS.LIE_DETECTOR_HOT_SEAT;
+        case 'LIE_DETECTOR_REVEAL_TRUTH':
+          return MOCK_ROOMS.LIE_DETECTOR_REVEAL_TRUTH;
+        case 'LIE_DETECTOR_REVEAL_LIE':
+          return MOCK_ROOMS.LIE_DETECTOR_REVEAL_LIE;
+        case 'LIE_DETECTOR_REVEAL_VOIDED':
+          return MOCK_ROOMS.LIE_DETECTOR_REVEAL_VOIDED;
         case 'REVEAL':
           return MOCK_ROOMS.REVEAL;
         case 'SUMMARY':
@@ -56,9 +70,15 @@ export function DevPreview({
       }
     })();
 
-    const meId = viewAsHost
-      ? base.hostId
-      : (base.players[1]?.id ?? base.hostId);
+    const fixedPlayerId =
+      route === 'LIE_DETECTOR_WATCHER' || route === 'LIE_DETECTOR_VOTER'
+        ? 'p2'
+        : route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_HOT_SEAT'
+          ? 'p1'
+          : undefined;
+    const meId = fixedPlayerId ?? (
+      viewAsHost ? base.hostId : (base.players[1]?.id ?? base.hostId)
+    );
     const overrideSubmission = localSubmissions[route];
 
     if (base.round && overrideSubmission) {
@@ -87,9 +107,14 @@ export function DevPreview({
     onSubmit: (value) => {
       setLocalSubmissions((previous) => ({ ...previous, [route]: value }));
     },
+    onSubmitCollect: () => {},
     onNext: () => {
       if (route === 'ROUND_INTRO') onRouteChange('STEP_PICK_PLAYER');
-      else if (
+      else if (route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_WATCHER') {
+        onRouteChange('LIE_DETECTOR_REVEAL_TRUTH');
+      } else if (route === 'LIE_DETECTOR_VOTER' || route === 'LIE_DETECTOR_HOT_SEAT') {
+        onRouteChange('LIE_DETECTOR_REVEAL_LIE');
+      } else if (
         route === 'STEP_PICK_PLAYER' ||
         route === 'STEP_PICK_OPTION' ||
         route === 'STEP_SCALE' ||
@@ -103,7 +128,7 @@ export function DevPreview({
     onReact: () => {},
     onCopyCode: () => {},
     onShareWhatsApp: () => {},
-    onRematch: () => {
+    onReturnToLobby: () => {
       setLocalSubmissions({});
       onRouteChange('LOBBY');
     },
@@ -143,8 +168,15 @@ export function DevPreview({
     case 'STEP_SCALE':
     case 'STEP_TEXT':
     case 'STEP_RANK':
+    case 'LIE_DETECTOR_TARGET':
+    case 'LIE_DETECTOR_WATCHER':
+    case 'LIE_DETECTOR_VOTER':
+    case 'LIE_DETECTOR_HOT_SEAT':
       return <VotingScreen room={room} actions={actions} />;
     case 'REVEAL':
+    case 'LIE_DETECTOR_REVEAL_TRUTH':
+    case 'LIE_DETECTOR_REVEAL_LIE':
+    case 'LIE_DETECTOR_REVEAL_VOIDED':
       return <RevealScreen room={room} actions={actions} />;
     case 'SUMMARY':
       return (

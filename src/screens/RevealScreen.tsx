@@ -5,6 +5,7 @@ import { Avatar } from '../components/Avatar';
 import { EmojiReactionTray } from '../components/EmojiReactionTray';
 import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
+import { VoidedReveal } from '../components/states/VoidedReveal';
 import { StarburstSticker } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
@@ -54,16 +55,36 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
   const meta = MODE_META[result.modeId];
   const isHost = room.meId === room.hostId;
+  const isPredictTheGroup = result.modeId === 'PREDICT_THE_GROUP';
+  const isThinkAlike = result.modeId === 'THINK_ALIKE';
+  const isRankIt = result.modeId === 'RANK_IT';
+  const isWhoKnowsWho = result.modeId === 'WHO_KNOWS_WHO';
+  const isLieDetector = result.modeId === 'LIE_DETECTOR';
   const roundNum = String(result.roundIndex + 1).padStart(2, '0');
 
   const findPlayer = (id: string) => room.players.find((p) => p.id === id);
   const sortedTally = Object.entries(result.tally).sort(([, a], [, b]) => b - a);
   const maxVotes = Math.max(1, ...sortedTally.map(([, count]) => count));
+  const groups = [...(result.groups ?? [])].sort(
+    (a, b) => b.playerIds.length - a.playerIds.length
+  );
+  const resultTargetId =
+    result.targetId ??
+    room.round?.targetId ??
+    room.round?.steps.find((step) => step.targetPlayerId)?.targetPlayerId;
+  const answerTarget = resultTargetId ? findPlayer(resultTargetId) : undefined;
+  const resultOptions =
+    room.round?.steps[room.round.stepIndex]?.options ??
+    room.round?.steps[0]?.options ??
+    [];
 
   const topKey = result.winnerKeys[0] ?? sortedTally[0]?.[0];
   const topPlayer = topKey ? findPlayer(topKey) : undefined;
   const topVotes = topKey ? result.tally[topKey] ?? 0 : 0;
-
+  const topLabel =
+    topPlayer?.name ??
+    (topKey === undefined ? undefined : resultOptions[Number(topKey)]) ??
+    topKey;
   return (
     <div
       className={`relative min-h-[100dvh] ${meta.bgClass} text-ink flex flex-col overflow-x-clip pb-[max(2.5rem,env(safe-area-inset-bottom))]`}
@@ -136,8 +157,17 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
+              {beat >= 2 && result.voided && (
+                <VoidedReveal name={answerTarget?.name ?? 'The player'} />
+              )}
+
               {/* BEAT 3: Winner Spotlight + Flat CSS Confetti */}
-              {beat === 3 && (
+              {beat === 3 &&
+                !isThinkAlike &&
+                !isRankIt &&
+                !isWhoKnowsWho &&
+                !isLieDetector &&
+                !result.voided && (
                 <div className="relative overflow-hidden flex flex-col items-center text-center py-6 px-5 rounded-[20px] bg-winner border-[3px] border-ink shadow-[5px_5px_0_#1F1F1F] mb-6">
                   {/* Flat solid CSS confetti */}
                   {!prefersReducedMotion && (
@@ -182,7 +212,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                   </div>
 
                   <h1 className="relative z-10 mt-3 font-display font-extrabold text-[clamp(2rem,3.8vw+0.75rem,3rem)] leading-tight text-ink">
-                    {topPlayer ? topPlayer.name : topKey},{' '}
+                    {topLabel},{' '}
                     <span className="inline-block rounded-full border-[3px] border-ink bg-surface px-4 py-0.5 text-ink shadow-[3px_3px_0_#1F1F1F] tabular-nums">
                       {topVotes} {topVotes === 1 ? 'vote' : 'votes'}
                     </span>
@@ -191,13 +221,20 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               )}
 
               {/* BEAT 2 & 3: Sequential Slamming Bar Chart */}
-              {beat >= 2 && (
+              {beat >= 2 &&
+                !isThinkAlike &&
+                !isRankIt &&
+                !isWhoKnowsWho &&
+                !isLieDetector &&
+                !result.voided && (
                 <div className="space-y-3.5 mb-6">
                   {sortedTally.map(([key, count], idx) => {
                     const player = findPlayer(key);
                     const isWinner = result.winnerKeys.includes(key);
                     const widthPct = Math.max(10, Math.round((count / maxVotes) * 100));
-                    const label = player ? player.name : `Option ${Number(key) + 1}`;
+                    const label = player
+                      ? player.name
+                      : resultOptions[Number(key)] ?? `Option ${Number(key) + 1}`;
 
                     return (
                       <div key={key} className="space-y-1.5">
@@ -233,8 +270,274 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
+              {beat >= 2 &&
+                isPredictTheGroup &&
+                !result.voided &&
+                (result.predictionHits?.length ?? 0) > 0 && (
+                  <div className="mb-6 rounded-[18px] border-[3px] border-ink bg-mint-bg p-4 shadow-[4px_4px_0_#1F1F1F]">
+                    <p className="mb-3 font-marker text-lg font-bold text-ink">
+                      Read the room right:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {result.predictionHits?.map((playerId) => {
+                        const player = findPlayer(playerId);
+                        return (
+                          <div
+                            key={playerId}
+                            className="flex flex-wrap items-center gap-2 rounded-full border-2 border-ink bg-surface px-2.5 py-1.5"
+                          >
+                            {player && (
+                              <Avatar
+                                name={player.name}
+                                color={player.color}
+                                size="xs"
+                              />
+                            )}
+                            <span className="font-bold text-ink">
+                              {player?.name ?? playerId}
+                            </span>
+                            <span className="rounded-full border-2 border-ink bg-winner px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
+                              Predicted it 🔮
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+              {beat >= 2 && isThinkAlike && !result.voided && (
+                <div className="mb-6 space-y-3">
+                  {groups.length === 0 && (
+                    <div className="rounded-[18px] border-[3px] border-ink bg-pink-bg px-5 py-4 text-center font-display text-xl font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F]">
+                      No matches 😭
+                    </div>
+                  )}
+                  {groups.map((group, index) => {
+                    const matched = group.playerIds.length >= 2;
+                    return (
+                      <div
+                        key={`${group.answer}-${index}`}
+                        className={`rounded-[18px] border-[3px] border-ink px-4 py-3 shadow-[4px_4px_0_#1F1F1F] ${
+                          matched ? 'bg-winner' : 'bg-surface'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="font-display text-lg font-extrabold text-ink">
+                            &ldquo;{group.answer}&rdquo;
+                          </p>
+                          <span className="shrink-0 rounded-full border-2 border-ink bg-surface px-2.5 py-1 font-mono text-xs font-extrabold text-ink">
+                            {group.playerIds.length}{' '}
+                            {group.playerIds.length === 1 ? 'player' : 'players'}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {group.playerIds.map((playerId) => {
+                            const player = findPlayer(playerId);
+                            return (
+                              <span
+                                key={playerId}
+                                className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-surface px-2.5 py-1.5 text-sm font-bold text-ink"
+                              >
+                                {player && (
+                                  <Avatar
+                                    name={player.name}
+                                    color={player.color}
+                                    size="xs"
+                                  />
+                                )}
+                                {player?.name ?? playerId}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {groups.length > 0 &&
+                    !groups.some((group) => group.playerIds.length >= 2) && (
+                      <div className="rounded-[18px] border-[3px] border-ink bg-pink-bg px-5 py-3 text-center font-display text-lg font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F]">
+                        No matches 😭
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {beat >= 2 && isRankIt && !result.voided && (
+                <ol className="mb-6 space-y-3">
+                  {result.winnerKeys.map((optionKey, position) => {
+                    const optionIndex = Number(optionKey);
+                    const average = result.rankAverages?.[optionKey];
+                    return (
+                      <li
+                        key={optionKey}
+                        className={`flex items-center justify-between gap-3 rounded-[18px] border-[3px] border-ink px-4 py-3 shadow-[4px_4px_0_#1F1F1F] ${
+                          position === 0 ? 'bg-winner' : 'bg-surface'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream font-mono text-sm font-extrabold text-ink">
+                            #{position + 1}
+                          </span>
+                          <span className="font-display font-extrabold text-ink">
+                            {resultOptions[optionIndex] ?? `Option ${optionIndex + 1}`}
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded-full border-2 border-ink bg-surface px-2.5 py-1 font-mono text-xs font-extrabold text-ink">
+                          Avg. {typeof average === 'number' ? average.toFixed(1) : '—'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+
+              {beat >= 2 && isWhoKnowsWho && !result.voided && (
+                <div className="mb-6 space-y-3">
+                  {result.targetAnswer !== undefined && (
+                    <div className="rounded-[18px] border-[3px] border-ink bg-winner px-4 py-3 shadow-[4px_4px_0_#1F1F1F]">
+                      <p className="font-marker text-base text-ink">
+                        The real answer{answerTarget ? ` from ${answerTarget.name}` : ''}
+                      </p>
+                      <p className="mt-1 font-display text-xl font-extrabold text-ink">
+                        &ldquo;{result.targetAnswer}&rdquo;
+                      </p>
+                    </div>
+                  )}
+                  {(result.guesses ?? []).map((guess, index) => {
+                    const player = findPlayer(guess.playerId);
+                    return (
+                      <div
+                        key={`${guess.playerId}-${index}`}
+                        className={`flex items-center justify-between gap-3 rounded-[18px] border-[3px] border-ink px-4 py-3 shadow-[4px_4px_0_#1F1F1F] ${
+                          guess.correct ? 'bg-mint-bg' : 'bg-surface'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {player && (
+                            <Avatar
+                              name={player.name}
+                              color={player.color}
+                              size="xs"
+                            />
+                          )}
+                          <span className="font-bold text-ink">
+                            {player?.name ?? guess.playerId}
+                          </span>
+                          <span className="truncate font-display font-extrabold text-ink">
+                            &ldquo;{guess.text}&rdquo;
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded-full border-2 border-ink bg-surface px-2.5 py-1 font-mono text-xs font-extrabold text-ink">
+                          {guess.correct ? '+2' : 'Miss'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {beat >= 2 && isLieDetector && result.liar && !result.voided && (
+                <div className="mb-6 space-y-3">
+                  <div className="rounded-[18px] border-[3px] border-ink bg-winner px-4 py-5 text-center shadow-[4px_4px_0_#1F1F1F]">
+                    <p className="font-marker text-base text-ink">
+                      {answerTarget
+                        ? `${answerTarget.name} claimed`
+                        : 'The hot-seat player claimed'}
+                    </p>
+                    <p className="mt-2 break-words font-display text-xl font-extrabold text-ink">
+                      &ldquo;{result.liar.claim}&rdquo;
+                    </p>
+                    <span
+                      className={`mt-4 inline-block -rotate-3 rounded-[12px] border-[4px] border-ink px-5 py-1 font-display text-3xl font-extrabold tracking-wider shadow-[3px_3px_0_#1F1F1F] ${
+                        result.liar.honest ? 'bg-mint-bg' : 'bg-tomato-bg text-white'
+                      }`}
+                    >
+                      {result.liar.honest ? 'TRUTH' : 'LIE'}
+                    </span>
+                    <p className="mt-2 font-bold text-ink">
+                      {answerTarget?.name ?? 'The hot-seat player'} was{' '}
+                      {result.liar.honest ? 'telling the truth' : 'lying'}.
+                    </p>
+                  </div>
+                  <div className="rounded-[18px] border-[3px] border-ink bg-surface px-4 py-3 shadow-[4px_4px_0_#1F1F1F]">
+                    <p className="mb-3 font-marker text-lg font-bold text-ink">
+                      The table&apos;s verdict
+                    </p>
+                    {[
+                      { key: '0', label: 'Truth votes', count: result.tally['0'] ?? 0 },
+                      { key: '1', label: 'Lie votes', count: result.tally['1'] ?? 0 },
+                    ].map(({ key, label, count }) => {
+                      const total = (result.tally['0'] ?? 0) + (result.tally['1'] ?? 0);
+                      const width = total === 0 ? 0 : Math.round((count / total) * 100);
+                      return (
+                        <div key={key} className="mb-3 last:mb-0">
+                          <div className="mb-1 flex justify-between gap-3 text-sm font-extrabold text-ink">
+                            <span>{label}</span>
+                            <span className="font-mono">{count}</span>
+                          </div>
+                          <div className="h-5 overflow-hidden rounded-full border-2 border-ink bg-cream">
+                            <div
+                              className={`h-full ${key === '0' ? 'bg-mint-bg' : 'bg-tomato-bg'}`}
+                              style={{ width: `${width}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {[
+                    { label: 'Smelled it 👃', playerIds: result.liar.correctIds },
+                    { label: 'Fooled 🤡', playerIds: result.liar.fooledIds },
+                  ].map(({ label, playerIds }) => (
+                    <div
+                      key={label}
+                      className="rounded-[18px] border-[3px] border-ink bg-surface px-4 py-3 shadow-[4px_4px_0_#1F1F1F]"
+                    >
+                      <p className="mb-2 font-marker text-base text-ink">
+                        {label}
+                      </p>
+                      {playerIds.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {playerIds.map((playerId) => {
+                            const player = findPlayer(playerId);
+                            return (
+                              <span
+                                key={playerId}
+                                className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-2.5 py-1.5 text-sm font-bold text-ink"
+                              >
+                                {player && (
+                                  <Avatar
+                                    name={player.name}
+                                    color={player.color}
+                                    size="xs"
+                                  />
+                                )}
+                                {player?.name ?? playerId}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm font-bold text-ink-muted">Nobody</p>
+                      )}
+                    </div>
+                  ))}
+                  {answerTarget && (
+                    <div className="flex items-center justify-between rounded-[16px] border-2 border-ink bg-cream px-4 py-3 shadow-[3px_3px_0_#1F1F1F]">
+                      <span className="font-bold text-ink">
+                        {answerTarget.name}&apos;s points
+                      </span>
+                      <span className="rounded-full border-2 border-ink bg-winner px-3 py-1 font-mono font-extrabold text-ink">
+                        +{result.scoreDelta[answerTarget.id] ?? 0}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Optional Scale / Texts extras */}
-              {beat === 3 && result.scale && (
+              {beat === 3 && result.scale && !result.voided && (
                 <div className="mb-5 rounded-[16px] border-2 border-ink bg-surface px-4 py-3 flex items-center justify-between shadow-[3px_3px_0_#1F1F1F]">
                   <span className="text-sm sm:text-base font-bold text-ink">
                     Room average
@@ -245,7 +548,10 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
-              {beat === 3 && result.texts && result.texts.length > 0 && (
+              {beat === 3 &&
+                result.texts &&
+                result.texts.length > 0 &&
+                !result.voided && (
                 <div className="mb-5 space-y-2.5">
                   {result.texts.map((item, i) => {
                     const author = item.authorId ? findPlayer(item.authorId) : undefined;
@@ -267,7 +573,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               )}
 
               {/* Personal "Who voted for you" sticker */}
-              {beat === 3 && result.votesForMe !== undefined && (
+              {beat === 3 && result.votesForMe !== undefined && !result.voided && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border-[3px] border-ink bg-pink-bg px-4 py-3 shadow-[4px_4px_0_#1F1F1F] -rotate-[0.5deg] motion-reduce:rotate-0">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-ink shrink-0 stroke-[2.5]" />
@@ -277,6 +583,15 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                   </div>
                   <span className="rounded-full border-2 border-ink bg-surface px-3.5 py-1 font-mono text-xs sm:text-sm font-extrabold text-ink">
                     {result.votesForMe} {result.votesForMe === 1 ? 'person' : 'people'} picked YOU 😳
+                  </span>
+                </div>
+              )}
+
+              {beat === 3 && !result.voided && (
+                <div className="mb-5 flex items-center justify-between rounded-[16px] border-[3px] border-ink bg-mint-bg px-4 py-3 shadow-[3px_3px_0_#1F1F1F]">
+                  <span className="font-display font-extrabold text-ink">Your points this round</span>
+                  <span className="rounded-full border-2 border-ink bg-surface px-3 py-1 font-mono text-lg font-extrabold text-ink">
+                    +{result.scoreDelta[room.meId] ?? 0}
                   </span>
                 </div>
               )}

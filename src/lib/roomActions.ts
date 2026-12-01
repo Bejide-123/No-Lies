@@ -54,5 +54,6 @@ export const roomActions: RoomActions = {
   },
 
   onSubmit: (value) => send('step:submit', value),
-  onRematch: () => send('host:rematch'),
+  onSubmitCollect: (input) => send('collect:submit', input),
+  onReturnToLobby: () => send('room:return-to-lobby'),
 };

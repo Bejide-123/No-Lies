@@ -14,6 +14,13 @@ export type PreviewRoute =
   | 'STEP_SCALE'
   | 'STEP_TEXT'
   | 'STEP_RANK'
+  | 'LIE_DETECTOR_TARGET'
+  | 'LIE_DETECTOR_WATCHER'
+  | 'LIE_DETECTOR_VOTER'
+  | 'LIE_DETECTOR_HOT_SEAT'
+  | 'LIE_DETECTOR_REVEAL_TRUTH'
+  | 'LIE_DETECTOR_REVEAL_LIE'
+  | 'LIE_DETECTOR_REVEAL_VOIDED'
   | 'REVEAL'
   | 'SUMMARY'
   | 'SHARE_CARD';
@@ -30,6 +37,13 @@ export const ROUTE_LABELS: { id: PreviewRoute; label: string; group: 'Pre-Game' 
   { id: 'STEP_SCALE', label: 'Vote · Scale', group: 'In-Game' },
   { id: 'STEP_TEXT', label: 'Vote · Text', group: 'In-Game' },
   { id: 'STEP_RANK', label: 'Vote · Rank', group: 'In-Game' },
+  { id: 'LIE_DETECTOR_TARGET', label: 'Lie Detector · Hot seat', group: 'In-Game' },
+  { id: 'LIE_DETECTOR_WATCHER', label: 'Lie Detector · Watcher', group: 'In-Game' },
+  { id: 'LIE_DETECTOR_VOTER', label: 'Lie Detector · Voter', group: 'In-Game' },
+  { id: 'LIE_DETECTOR_HOT_SEAT', label: 'Lie Detector · Poker face', group: 'In-Game' },
+  { id: 'LIE_DETECTOR_REVEAL_TRUTH', label: 'Lie Detector · Truth reveal', group: 'End' },
+  { id: 'LIE_DETECTOR_REVEAL_LIE', label: 'Lie Detector · Lie reveal', group: 'End' },
+  { id: 'LIE_DETECTOR_REVEAL_VOIDED', label: 'Lie Detector · Voided', group: 'End' },
   { id: 'REVEAL', label: 'Reveal', group: 'End' },
   { id: 'SUMMARY', label: 'Summary (Scoreboard)', group: 'End' },
   { id: 'SHARE_CARD', label: 'Share Card (9:16)', group: 'End' },

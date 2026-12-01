@@ -8,6 +8,7 @@ import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { MODE_META } from '../theme/modes';
+import { MODE_META as MODE_INFO } from '../lib/modeMeta';
 import type { ScreenProps } from '../types';
 
 export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
@@ -15,6 +16,10 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   if (!round) return null;
 
   const meta = MODE_META[round.modeId];
+  const modeInfo = MODE_INFO[round.modeId];
+  const hotSeatPlayer = round.targetId
+    ? room.players.find((player) => player.id === round.targetId)
+    : undefined;
   const isHost = room.meId === room.hostId;
   const roundNum = String(round.index + 1).padStart(2, '0');
 
@@ -59,18 +64,23 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               </div>
 
               <div className="space-y-3">
-                <div className="text-5xl leading-none select-none">{meta.emoji}</div>
+                <div className="text-5xl leading-none select-none">{modeInfo.emoji}</div>
                 <h1 className="font-display font-extrabold text-[clamp(2rem,4vw+0.75rem,3.25rem)] leading-tight text-ink">
                   <HighlightPill size="lg" bg="lemon">
-                    {meta.name}
+                    {modeInfo.label}
                   </HighlightPill>
                 </h1>
               </div>
 
               <div className="space-y-1">
                 <p className="text-base sm:text-lg font-bold text-ink max-w-md mx-auto leading-relaxed">
-                  {meta.ruleHint}
+                  {modeInfo.tagline}
                 </p>
+                {round.targetId && (
+                  <p className="font-display font-extrabold text-ink">
+                    🕵️ {hotSeatPlayer?.name ?? 'A player'} is in the hot seat
+                  </p>
+                )}
                 <MarkerAnnotation text="no hiding!" arrowDirection="down-left" className="justify-center" />
               </div>
 

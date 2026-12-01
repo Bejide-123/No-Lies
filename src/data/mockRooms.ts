@@ -20,6 +20,20 @@ export const DEFAULT_CONFIG: RoomConfig = {
 // Fixed reference timestamp so pure components display deterministic countdowns
 export const MOCK_REFERENCE_NOW = 1795698000000;
 
+const LIE_DETECTOR_CONFIG: RoomConfig = {
+  ...DEFAULT_CONFIG,
+  modes: ['LIE_DETECTOR'],
+};
+
+const LIE_DETECTOR_HOT_SEAT_OPTIONS = [
+  "Say YES (and it's true)",
+  "Say YES (but I'm lying)",
+  "Say NO (and it's true)",
+  "Say NO (but I'm lying)",
+];
+
+const LIE_DETECTOR_VOTE_OPTIONS = ['Telling the truth 😇', 'Lying 🤥'];
+
 export type MockRoomKey =
   | 'LOBBY'
   | 'LOBBY_UNDER_MIN'
@@ -29,6 +43,13 @@ export type MockRoomKey =
   | 'STEP_SCALE'
   | 'STEP_TEXT'
   | 'STEP_RANK'
+  | 'LIE_DETECTOR_TARGET'
+  | 'LIE_DETECTOR_WATCHER'
+  | 'LIE_DETECTOR_VOTER'
+  | 'LIE_DETECTOR_HOT_SEAT'
+  | 'LIE_DETECTOR_REVEAL_TRUTH'
+  | 'LIE_DETECTOR_REVEAL_LIE'
+  | 'LIE_DETECTOR_REVEAL_VOIDED'
   | 'REVEAL'
   | 'SUMMARY';
 
@@ -234,6 +255,242 @@ export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
       ],
       stepIndex: 0,
       submittedPlayerIds: ['p1', 'p3'],
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_TARGET: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: 'Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_HOT_SEAT_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'TARGET',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      targetId: 'p1',
+      submittedPlayerIds: [],
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_WATCHER: {
+    code: 'XK7P',
+    meId: 'p2',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: 'Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_HOT_SEAT_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'TARGET',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      targetId: 'p1',
+      submittedPlayerIds: [],
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_VOTER: {
+    code: 'XK7P',
+    meId: 'p2',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: '🕵️ Ada says "YES" to: Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_VOTE_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'OTHERS',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      targetId: 'p1',
+      submittedPlayerIds: ['p3', 'p4'],
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_HOT_SEAT: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: '🕵️ Ada says "YES" to: Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_VOTE_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'OTHERS',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 0,
+      targetId: 'p1',
+      submittedPlayerIds: ['p3', 'p4'],
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_REVEAL_TRUTH: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 260, p2: 220, p3: 280, p4: 190, p5: 230, p6: 170 },
+    round: {
+      index: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      scoring: 'CATCH_LIAR',
+      steps: [
+        {
+          input: 'PICK_OPTION',
+          prompt: 'Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_HOT_SEAT_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'TARGET',
+          seconds: 30,
+        },
+        {
+          input: 'PICK_OPTION',
+          prompt: '🕵️ Ada says "YES" to: Have you ever pretended to be asleep to avoid a call?',
+          options: LIE_DETECTOR_VOTE_OPTIONS,
+          targetPlayerId: 'p1',
+          who: 'OTHERS',
+          seconds: 30,
+        },
+      ],
+      stepIndex: 1,
+      targetId: 'p1',
+      submittedPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+    },
+    lastResult: {
+      roundIndex: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      tally: { '0': 4, '1': 1 },
+      winnerKeys: ['0'],
+      correctKey: '0',
+      targetId: 'p1',
+      liar: {
+        claim: 'YES',
+        honest: true,
+        correctIds: ['p2', 'p3', 'p4', 'p5'],
+        fooledIds: ['p6'],
+      },
+      scoreDelta: { p1: 50, p2: 25, p3: 25, p4: 25, p5: 25, p6: 0 },
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_REVEAL_LIE: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 280, p2: 220, p3: 280, p4: 190, p5: 230, p6: 170 },
+    lastResult: {
+      roundIndex: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      tally: { '0': 1, '1': 4 },
+      winnerKeys: ['1'],
+      correctKey: '1',
+      targetId: 'p1',
+      liar: {
+        claim: 'NO',
+        honest: false,
+        correctIds: ['p2', 'p3', 'p4', 'p5'],
+        fooledIds: ['p6'],
+      },
+      scoreDelta: { p1: 20, p2: 50, p3: 50, p4: 50, p5: 50, p6: 0 },
+    },
+    history: [],
+  },
+
+  LIE_DETECTOR_REVEAL_VOIDED: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: LIE_DETECTOR_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    lastResult: {
+      roundIndex: 4,
+      modeId: 'LIE_DETECTOR',
+      prompt: 'Have you ever pretended to be asleep to avoid a call?',
+      tally: {},
+      winnerKeys: [],
+      voided: true,
+      targetId: 'p1',
+      scoreDelta: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
     },
     history: [],
   },

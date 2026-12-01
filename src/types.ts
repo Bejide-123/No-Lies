@@ -20,6 +20,7 @@ export type ModeId =
 
 export type Phase =
   | 'LOBBY'
+  | 'COLLECT'
   | 'ROUND_INTRO'
   | 'STEP_ACTIVE'
   | 'REVEAL'
@@ -28,6 +29,7 @@ export type Phase =
 export type InputType =
   | 'PICK_PLAYER'
   | 'PICK_OPTION'
+  | 'PICK_MANY'
   | 'SCALE'
   | 'TEXT'
   | 'RANK';
@@ -62,6 +64,7 @@ export interface Step {
   prompt: string;
   options?: string[]; // PICK_OPTION, RANK
   targetPlayerId?: string; // e.g. whose statements are being judged
+  who?: 'ALL' | 'TARGET' | 'OTHERS';
   seconds: number;
 }
 
@@ -69,6 +72,7 @@ export interface Step {
 export type Submission =
   | { kind: 'PLAYER'; playerId: string }
   | { kind: 'OPTION'; index: number }
+  | { kind: 'MANY'; indexes: number[] }
   | { kind: 'SCALE'; value: 1 | 2 | 3 | 4 | 5 }
   | { kind: 'TEXT'; text: string }
   | { kind: 'RANK'; order: number[] }; // option indexes, best first
@@ -80,6 +84,7 @@ export interface RoundView {
   scoring: ScoringRule;
   steps: Step[];
   stepIndex: number;
+  targetId?: string;
   // Counts/ids only, never what was chosen:
   submittedPlayerIds: string[];
   // Only MY own submission for the current step (so the UI can show "locked in"):
@@ -100,6 +105,33 @@ export interface RoundResult {
   texts?: { text: string; authorId?: string }[]; // authorId only when the mode reveals it
   correctKey?: string; // lie / author / answer, for CATCH_LIAR / GUESS_AUTHOR
   scoreDelta: Record<string, number>; // playerId -> points this round
+  groups?: { answer: string; playerIds: string[] }[]; // Think Alike: biggest group first
+  predictionHits?: string[]; // Predict the Group: players who predicted the winner
+  voided?: boolean; // the hot-seat player never answered
+  targetId?: string;
+  targetAnswer?: string; // Who Knows Who: the real answer
+  guesses?: { playerId: string; text: string; correct: boolean }[]; // Who Knows Who
+  liar?: {
+    claim: string;
+    honest: boolean;
+    correctIds: string[];
+    fooledIds: string[];
+  };
+}
+
+export interface CollectInput {
+  confession?: string;
+  twoTruths?: { statements: string[]; lieIndex: number };
+}
+
+export interface CollectView {
+  needs: ('WHO_SAID_IT' | 'TWO_TRUTHS')[];
+  prompts: { WHO_SAID_IT?: string[]; TWO_TRUTHS?: string[] };
+  doneIds: string[];
+  mine: {
+    confession?: string;
+    twoTruths?: { statements: string[]; lieIndex: number };
+  };
 }
 
 export interface RoomView {
@@ -107,6 +139,7 @@ export interface RoomView {
   meId: string; // the viewing player's id
   hostId: string;
   phase: Phase;
+  collect?: CollectView;
   config: RoomConfig;
   players: Player[];
   totalRounds: number;
@@ -125,13 +158,14 @@ export interface RoomActions {
   onConfigure: (patch: Partial<RoomConfig>) => void;
   onStart: () => void;
   onSubmit: (value: Submission) => void;
+  onSubmitCollect: (input: CollectInput) => void;
   onNext: () => void;
   onSkip: () => void;
   onKick: (playerId: string) => void;
   onReact: (emoji: string) => void;
   onCopyCode: () => void;
   onShareWhatsApp: () => void;
-  onRematch: () => void;
+  onReturnToLobby: () => void;
   onLeave: () => void;
 }
 

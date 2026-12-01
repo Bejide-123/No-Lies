@@ -7,6 +7,7 @@ import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { ALL_MODES } from '../theme/modes';
 import { PACKS, PLAYABLE_MODES } from '../lib/gameConfig';
+import { MODE_META as MODE_INFO } from '../lib/modeMeta';
 import type { ModeId, RoomActions, RoomConfig } from '../types';
 import { triggerTap } from '../utils/haptics';
 
@@ -178,6 +179,11 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                     <p className="mt-1 text-xs sm:text-sm font-semibold text-ink/90 leading-relaxed">
                       {mode.description}
                     </p>
+                    {MODE_INFO[mode.id].needsWriting && (
+                      <span className="mt-2 inline-flex rounded-full border-2 border-ink bg-winner px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
+                        ✍️ everyone writes something first
+                      </span>
+                    )}
                   </button>
                 );
               })}
