@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Layers, UserCheck } from 'lucide-react';
+import type { ModeId } from '../types';
+import { MODE_META } from '../lib/modeMeta';
+import { MODE_FIXTURE_STAGES, type ModeFixtureRoute, type ModeFixtureStage } from '../data/mockFixtureRoutes';
 import { triggerTap } from '../utils/haptics';
 
 export type PreviewRoute =
+  | ModeFixtureRoute
   | 'LANDING'
   | 'CREATE_ROOM'
   | 'JOIN_ROOM'
   | 'LOBBY'
+  | 'LOBBY_MIXED'
   | 'LOBBY_UNDER_MIN'
   | 'WHO_SAID_IT_VOTER'
   | 'WHO_SAID_IT_INTRO'
@@ -28,6 +33,29 @@ export type PreviewRoute =
   | 'TWO_TRUTHS_REVEAL_NONE_FOOLED'
   | 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED'
   | 'TWO_TRUTHS_REVEAL_NO_VOTES'
+  | 'WHO_KNOWS_WHO_INTRO'
+  | 'WHO_KNOWS_WHO_STEP0_TARGET'
+  | 'WHO_KNOWS_WHO_STEP0_WATCHER'
+  | 'WHO_KNOWS_WHO_STEP1_GUESSER'
+  | 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED'
+  | 'WHO_KNOWS_WHO_STEP1_TARGET'
+  | 'WHO_KNOWS_WHO_STEP2_TARGET'
+  | 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED'
+  | 'WHO_KNOWS_WHO_STEP2_WATCHER'
+  | 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES'
+  | 'WHO_KNOWS_WHO_REVEAL_MIXED'
+  | 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT'
+  | 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT'
+  | 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES'
+  | 'WHO_KNOWS_WHO_REVEAL_VOIDED'
+  | 'THINK_ALIKE_REVEAL_MATCHED'
+  | 'THINK_ALIKE_REVEAL_NO_MATCHES'
+  | 'RANK_IT_REVEAL'
+  | 'RANK_IT_REVEAL_ONE_ANSWER'
+  | 'PREDICT_THE_GROUP_REVEAL_HITS'
+  | 'PREDICT_THE_GROUP_REVEAL_NO_HITS'
+  | 'HOT_TAKES_REVEAL'
+  | 'MOST_LIKELY_TO_REVEAL_NO_ANSWERS'
   | 'COLLECT_WHO_SAID_IT'
   | 'COLLECT_WHO_SAID_IT_SUBMITTED'
   | 'COLLECT_TWO_TRUTHS'
@@ -52,18 +80,57 @@ export type PreviewRoute =
   | 'LIE_DETECTOR_REVEAL_LIE'
   | 'LIE_DETECTOR_REVEAL_VOIDED'
   | 'REVEAL'
+  | 'SUMMARY_AWARDS'
+  | 'SUMMARY_NO_AWARDS'
+  | 'SUMMARY_AWARDS_TIE'
   | 'SUMMARY'
   | 'SHARE_CARD';
+
+const MODE_GROUP_LABELS: Record<ModeId, string> = {
+  MOST_LIKELY_TO: 'Most Likely To',
+  PREDICT_THE_GROUP: 'Predict the Group',
+  WHO_KNOWS_WHO: 'Who Knows Who',
+  HOT_TAKES: 'Hot Takes',
+  WOULD_YOU_RATHER: 'Would You Rather',
+  NEVER_HAVE_I_EVER: 'Never Have I Ever',
+  RED_GREEN_FLAG: 'Red or Green Flag',
+  RANK_IT: 'Rank It',
+  TWO_TRUTHS: 'Two Truths',
+  LIE_DETECTOR: 'Lie Detector',
+  WHO_SAID_IT: 'Who Said It',
+  THINK_ALIKE: 'Think Alike',
+};
+
+const MODE_FIXTURE_STAGE_LABELS: Record<ModeFixtureStage, string> = {
+  WATCHER: 'Watcher',
+  ANSWERER: 'Answerer',
+  LOCKED: 'Locked in',
+  REVEAL: 'Reveal',
+  EDGE: 'Edge case',
+};
+
+const MODE_FIXTURE_LABELS: {
+  id: ModeFixtureRoute;
+  label: string;
+  group: string;
+}[] = (Object.keys(MODE_META) as ModeId[]).flatMap((modeId) =>
+  MODE_FIXTURE_STAGES.map((stage) => ({
+    id: `${modeId}_${stage}`,
+    label: MODE_FIXTURE_STAGE_LABELS[stage],
+    group: MODE_GROUP_LABELS[modeId],
+  }))
+);
 
 export const ROUTE_LABELS: {
   id: PreviewRoute;
   label: string;
-  group: 'Pre-Game' | 'In-Game' | 'End' | 'Who Said It' | 'Two Truths';
+  group: string;
 }[] = [
   { id: 'LANDING', label: 'Landing', group: 'Pre-Game' },
   { id: 'CREATE_ROOM', label: 'Create Room', group: 'Pre-Game' },
   { id: 'JOIN_ROOM', label: 'Join Room', group: 'Pre-Game' },
   { id: 'LOBBY', label: 'Lobby (6 players)', group: 'In-Game' },
+  { id: 'LOBBY_MIXED', label: 'Lobby · 18+ enabled', group: 'In-Game' },
   { id: 'LOBBY_UNDER_MIN', label: 'Lobby (<3 players)', group: 'In-Game' },
   { id: 'WHO_SAID_IT_VOTER', label: 'Voter', group: 'Who Said It' },
   { id: 'WHO_SAID_IT_INTRO', label: 'Round intro', group: 'Who Said It' },
@@ -85,6 +152,29 @@ export const ROUTE_LABELS: {
   { id: 'TWO_TRUTHS_REVEAL_NONE_FOOLED', label: 'Reveal · Nobody fooled', group: 'Two Truths' },
   { id: 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED', label: 'Reveal · Everyone fooled', group: 'Two Truths' },
   { id: 'TWO_TRUTHS_REVEAL_NO_VOTES', label: 'Reveal · No votes', group: 'Two Truths' },
+  { id: 'WHO_KNOWS_WHO_INTRO', label: 'Round intro', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP0_TARGET', label: 'Step 0 · Target answers', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP0_WATCHER', label: 'Step 0 · Waiting', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP1_GUESSER', label: 'Step 1 · Guess', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED', label: 'Step 1 · Guess locked', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP1_TARGET', label: 'Step 1 · Target waits', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP2_TARGET', label: 'Step 2 · Judge guesses', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED', label: 'Step 2 · Selected', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP2_WATCHER', label: 'Step 2 · Watcher', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES', label: 'Step 2 · Long guesses', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_REVEAL_MIXED', label: 'Reveal · Mixed', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT', label: 'Reveal · All correct', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT', label: 'Reveal · None correct', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES', label: 'Reveal · Nobody guessed', group: 'Who Knows Who' },
+  { id: 'WHO_KNOWS_WHO_REVEAL_VOIDED', label: 'Reveal · Voided', group: 'Who Knows Who' },
+  { id: 'THINK_ALIKE_REVEAL_MATCHED', label: 'Reveal · Matching groups', group: 'Think Alike' },
+  { id: 'THINK_ALIKE_REVEAL_NO_MATCHES', label: 'Reveal · No matches', group: 'Think Alike' },
+  { id: 'RANK_IT_REVEAL', label: 'Reveal · Full ranking', group: 'Rank It' },
+  { id: 'RANK_IT_REVEAL_ONE_ANSWER', label: 'Reveal · One answer', group: 'Rank It' },
+  { id: 'PREDICT_THE_GROUP_REVEAL_HITS', label: 'Reveal · Predictions hit', group: 'Predict the Group' },
+  { id: 'PREDICT_THE_GROUP_REVEAL_NO_HITS', label: 'Reveal · No predictions', group: 'Predict the Group' },
+  { id: 'HOT_TAKES_REVEAL', label: 'Reveal · Rating distribution', group: 'Hot Takes' },
+  { id: 'MOST_LIKELY_TO_REVEAL_NO_ANSWERS', label: 'Reveal · Nobody answered', group: 'Most Likely To' },
   { id: 'COLLECT_WHO_SAID_IT', label: 'Collect · Who Said It', group: 'In-Game' },
   { id: 'COLLECT_WHO_SAID_IT_SUBMITTED', label: 'Collect · Who Said It saved', group: 'In-Game' },
   { id: 'COLLECT_TWO_TRUTHS', label: 'Collect · Two Truths', group: 'In-Game' },
@@ -101,16 +191,20 @@ export const ROUTE_LABELS: {
   { id: 'STEP_SCALE', label: 'Vote · Scale', group: 'In-Game' },
   { id: 'STEP_TEXT', label: 'Vote · Text', group: 'In-Game' },
   { id: 'STEP_RANK', label: 'Vote · Rank', group: 'In-Game' },
-  { id: 'LIE_DETECTOR_TARGET', label: 'Lie Detector · Hot seat', group: 'In-Game' },
-  { id: 'LIE_DETECTOR_WATCHER', label: 'Lie Detector · Watcher', group: 'In-Game' },
-  { id: 'LIE_DETECTOR_VOTER', label: 'Lie Detector · Voter', group: 'In-Game' },
-  { id: 'LIE_DETECTOR_HOT_SEAT', label: 'Lie Detector · Poker face', group: 'In-Game' },
-  { id: 'LIE_DETECTOR_REVEAL_TRUTH', label: 'Lie Detector · Truth reveal', group: 'End' },
-  { id: 'LIE_DETECTOR_REVEAL_LIE', label: 'Lie Detector · Lie reveal', group: 'End' },
-  { id: 'LIE_DETECTOR_REVEAL_VOIDED', label: 'Lie Detector · Voided', group: 'End' },
+  { id: 'LIE_DETECTOR_TARGET', label: 'Lie Detector · Hot seat', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_WATCHER', label: 'Lie Detector · Watcher', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_VOTER', label: 'Lie Detector · Voter', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_HOT_SEAT', label: 'Lie Detector · Poker face', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_REVEAL_TRUTH', label: 'Lie Detector · Truth reveal', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_REVEAL_LIE', label: 'Lie Detector · Lie reveal', group: 'Lie Detector' },
+  { id: 'LIE_DETECTOR_REVEAL_VOIDED', label: 'Lie Detector · Voided', group: 'Lie Detector' },
   { id: 'REVEAL', label: 'Reveal', group: 'End' },
+  { id: 'SUMMARY_AWARDS', label: 'Summary · Full awards history', group: 'End' },
+  { id: 'SUMMARY_NO_AWARDS', label: 'Summary · No awards', group: 'End' },
+  { id: 'SUMMARY_AWARDS_TIE', label: 'Summary · Tied award', group: 'End' },
   { id: 'SUMMARY', label: 'Summary (Scoreboard)', group: 'End' },
   { id: 'SHARE_CARD', label: 'Share Card (9:16)', group: 'End' },
+  ...MODE_FIXTURE_LABELS,
 ];
 
 interface DevSwitcherProps {
@@ -145,7 +239,7 @@ export const DevSwitcher: React.FC<DevSwitcherProps> = ({
                 triggerTap();
                 onToggleHost();
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold border-2 border-ink transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer ${
+              className={`inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-2 border-ink px-3 py-1 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer ${
                 viewAsHost
                   ? 'bg-winner text-ink shadow-[2px_2px_0_#1F1F1F]'
                   : 'bg-surface text-ink shadow-[2px_2px_0_#1F1F1F]'
@@ -156,7 +250,23 @@ export const DevSwitcher: React.FC<DevSwitcherProps> = ({
             </button>
           </div>
 
-          {(['Pre-Game', 'In-Game', 'Who Said It', 'Two Truths', 'End'] as const).map((group) => (
+          {([
+            'Pre-Game',
+            'In-Game',
+            'Who Said It',
+            'Two Truths',
+            'Who Knows Who',
+            'Think Alike',
+            'Rank It',
+            'Predict the Group',
+            'Hot Takes',
+            'Most Likely To',
+            'Would You Rather',
+            'Never Have I Ever',
+            'Red or Green Flag',
+            'Lie Detector',
+            'End',
+          ] as const).map((group) => (
             <div key={group} className="space-y-1.5">
               <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
                 {group}
@@ -173,7 +283,7 @@ export const DevSwitcher: React.FC<DevSwitcherProps> = ({
                         onSelectRoute(item.id);
                         setOpen(false);
                       }}
-                      className={`text-left rounded-[12px] border-2 px-2.5 py-2 min-h-[38px] text-xs font-extrabold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer truncate ${
+                      className={`min-h-[52px] truncate rounded-[12px] border-2 px-2.5 py-2 text-left text-xs font-extrabold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer ${
                         isActive
                           ? 'bg-ink border-ink text-winner'
                           : 'bg-surface border-ink/20 text-ink hover:border-ink'
@@ -195,7 +305,7 @@ export const DevSwitcher: React.FC<DevSwitcherProps> = ({
           triggerTap();
           setOpen((prev) => !prev);
         }}
-        className="inline-flex items-center gap-2 rounded-full border-[3px] border-ink bg-surface px-4 py-2.5 min-h-[44px] text-xs font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#1F1F1F] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
+        className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[3px] border-ink bg-surface px-4 py-2.5 text-xs font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#1F1F1F] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
       >
         <Layers className="h-3.5 w-3.5 text-ink" />
         <span className="font-mono">{currentLabel}</span>

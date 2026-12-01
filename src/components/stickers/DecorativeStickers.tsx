@@ -30,14 +30,14 @@ export const StarburstSticker: React.FC<{
 }> = ({
   label,
   bg = '#FF5A4F',
-  textColor = '#FFFFFF',
+  textColor = '#1F1F1F',
   className = '',
 }) => (
   <div
     className={`inline-flex items-center justify-center rounded-[14px] border-[3px] border-ink px-3 py-1 font-mono text-xs font-extrabold uppercase tracking-wider shadow-[3px_3px_0_#1F1F1F] transition-transform duration-150 hover:rotate-[3deg] motion-reduce:hover:rotate-0 select-none ${className}`}
     style={{ backgroundColor: bg, color: textColor }}
   >
-    ★ {label}
+    <span aria-hidden="true">★</span> {label}
   </div>
 );
 

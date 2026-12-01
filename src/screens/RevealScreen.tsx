@@ -7,12 +7,14 @@ import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
 import { TwoTruthsReveal } from '../components/reveals/TwoTruthsReveal';
 import { WhoSaidItReveal } from '../components/reveals/WhoSaidItReveal';
+import { WhoKnowsWhoReveal } from '../components/reveals/WhoKnowsWhoReveal';
 import { VoidedReveal } from '../components/states/VoidedReveal';
 import { StarburstSticker } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { MODE_META } from '../theme/modes';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { ScreenProps } from '../types';
 import { triggerTap } from '../utils/haptics';
 
@@ -28,21 +30,24 @@ const CONFETTI_PIECES = [
 ];
 
 export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
+  const headingRef = usePhaseHeadingFocus();
   const result = room.lastResult;
   if (!result) return null;
   const isWhoSaidIt = result.modeId === 'WHO_SAID_IT';
   const isTwoTruths = result.modeId === 'TWO_TRUTHS';
+  const isWhoKnowsWho = result.modeId === 'WHO_KNOWS_WHO';
   const hasFourBeatReveal = isWhoSaidIt || isTwoTruths;
-  const finalBeat: 3 | 4 = hasFourBeatReveal ? 4 : 3;
+  const hasFiveBeatReveal = isWhoKnowsWho;
+  const finalBeat: 3 | 4 | 5 = hasFiveBeatReveal ? 5 : hasFourBeatReveal ? 4 : 3;
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
-  // New modes use four beats; existing modes keep the original three-beat reveal.
+  // Each added mode gets its own reveal length; existing modes keep three beats.
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  const [beat, setBeat] = useState<1 | 2 | 3 | 4>(
+  const [beat, setBeat] = useState<1 | 2 | 3 | 4 | 5>(
     prefersReducedMotion ? finalBeat : 1
   );
   const [replaySeed, setReplaySeed] = useState(0);
@@ -53,24 +58,32 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
       return;
     }
     setBeat(1);
-    const t1 = setTimeout(() => setBeat(2), hasFourBeatReveal ? 650 : 850);
+    const t1 = setTimeout(
+      () => setBeat(2),
+      hasFourBeatReveal || hasFiveBeatReveal ? 650 : 850
+    );
     const t2 = setTimeout(
       () => setBeat(3),
-      hasFourBeatReveal ? 1350 : 1750
+      hasFourBeatReveal || hasFiveBeatReveal ? 1350 : 1750
     );
-    const t3 = hasFourBeatReveal
-      ? setTimeout(() => setBeat(4), 2250)
+    const t3 = hasFourBeatReveal || hasFiveBeatReveal
+      ? setTimeout(() => setBeat(4), hasFiveBeatReveal ? 2150 : 2250)
+      : undefined;
+    const t4 = hasFiveBeatReveal
+      ? setTimeout(() => setBeat(5), 3600)
       : undefined;
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       if (t3) clearTimeout(t3);
+      if (t4) clearTimeout(t4);
     };
   }, [
     result.roundIndex,
     replaySeed,
     prefersReducedMotion,
     hasFourBeatReveal,
+    hasFiveBeatReveal,
     finalBeat,
   ]);
 
@@ -79,12 +92,21 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const isPredictTheGroup = result.modeId === 'PREDICT_THE_GROUP';
   const isThinkAlike = result.modeId === 'THINK_ALIKE';
   const isRankIt = result.modeId === 'RANK_IT';
-  const isWhoKnowsWho = result.modeId === 'WHO_KNOWS_WHO';
+  const isHotTakes = result.modeId === 'HOT_TAKES';
   const isLieDetector = result.modeId === 'LIE_DETECTOR';
   const roundNum = String(result.roundIndex + 1).padStart(2, '0');
 
   const findPlayer = (id: string) => room.players.find((p) => p.id === id);
   const sortedTally = Object.entries(result.tally).sort(([, a], [, b]) => b - a);
+  const totalTally = Object.values(result.tally).reduce((total, count) => total + count, 0);
+  const maxScaleCount = Math.max(1, ...(result.scale?.distribution ?? []));
+  const nobodyAnswered =
+    totalTally === 0 &&
+    !isThinkAlike &&
+    !isRankIt &&
+    !isWhoKnowsWho &&
+    !isWhoSaidIt &&
+    !isTwoTruths;
   const maxVotes = Math.max(1, ...sortedTally.map(([, count]) => count));
   const groups = [...(result.groups ?? [])].sort(
     (a, b) => b.playerIds.length - a.playerIds.length
@@ -104,6 +126,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const topVotes = topKey ? result.tally[topKey] ?? 0 : 0;
   const topLabel =
     topPlayer?.name ??
+    (topKey !== undefined && isHotTakes ? `Rating ${topKey}` : undefined) ??
     (topKey === undefined ? undefined : resultOptions[Number(topKey)]) ??
     topKey;
   return (
@@ -122,8 +145,14 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 triggerTap();
                 setReplaySeed((s) => s + 1);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface border-2 border-ink px-3 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:bg-winner focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent min-h-[40px] cursor-pointer"
-              title={hasFourBeatReveal ? 'Replay 4-beat reveal' : 'Replay 3-beat reveal'}
+              className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-2 border-ink bg-surface px-3 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:bg-winner focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
+              title={
+                hasFiveBeatReveal
+                  ? 'Replay 5-beat reveal'
+                  : hasFourBeatReveal
+                    ? 'Replay 4-beat reveal'
+                    : 'Replay 3-beat reveal'
+              }
             >
               <RotateCcw className="h-3.5 w-3.5 stroke-[2.5]" />
               <span className="hidden sm:inline">Replay</span>
@@ -134,7 +163,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 triggerTap();
                 setMobileSheetOpen(true);
               }}
-              className="lg:hidden inline-flex items-center gap-1.5 rounded-full bg-winner border-2 border-ink px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] min-h-[44px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
+              className="lg:hidden inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-2 border-ink bg-winner px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>{room.players.length}</span>
@@ -144,6 +173,9 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
       />
 
       <main className="relative z-10 animate-screen-in flex-1 w-full max-w-5xl mx-auto px-5 sm:px-8 lg:px-10 2xl:px-16 pt-3">
+        <h1 ref={headingRef} tabIndex={-1} className="sr-only focus:outline-none">
+          Round {roundNum} results
+        </h1>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Main Reveal Column */}
           <div className="lg:col-span-7 space-y-5">
@@ -156,14 +188,14 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               className={beat === 2 ? 'animate-screen-shake' : ''}
             >
               {/* Prompt */}
-              {!isWhoSaidIt && (
-                <p className="font-display font-extrabold text-lg sm:text-xl text-ink mb-5 text-balance">
+              {!isWhoSaidIt && !isWhoKnowsWho && (
+                <p className="mb-5 break-words font-display text-lg font-extrabold text-ink text-balance sm:text-xl">
                   {result.prompt}
                 </p>
               )}
 
               {/* BEAT 1: Drumroll with nervous mascot */}
-              {beat === 1 && !hasFourBeatReveal && (
+              {beat === 1 && !hasFourBeatReveal && !hasFiveBeatReveal && (
                 <div className="rounded-[20px] border-[3px] border-ink bg-surface p-8 text-center shadow-[4px_4px_0_#1F1F1F] flex flex-col items-center gap-4 my-4">
                   <Mascot mood="nervous" size="lg" color="#FFD43B" />
                   <p className="font-display font-extrabold text-2xl sm:text-3xl text-ink">
@@ -180,12 +212,27 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </div>
               )}
 
-              {beat >= 2 && result.voided && (
+              {((isWhoKnowsWho && beat >= 1) || (!isWhoKnowsWho && beat >= 2)) &&
+                result.voided && (
                 <VoidedReveal name={answerTarget?.name ?? 'The player'} />
+              )}
+
+              {isWhoKnowsWho && !result.voided && (
+                <WhoKnowsWhoReveal room={room} result={result} beat={beat} />
+              )}
+
+              {beat >= 2 && nobodyAnswered && !result.voided && (
+                <div
+                  role="status"
+                  className="mb-6 rounded-[18px] border-[3px] border-ink bg-pink-bg px-5 py-4 text-center font-display text-xl font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F]"
+                >
+                  Nobody answered 😭
+                </div>
               )}
 
               {/* BEAT 3: Winner Spotlight + Flat CSS Confetti */}
               {beat === 3 &&
+                !nobodyAnswered &&
                 !isThinkAlike &&
                 !isRankIt &&
                 !isWhoKnowsWho &&
@@ -236,17 +283,18 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                     <StarburstSticker label="WINNER" bg="#FF5A4F" className="-rotate-2" />
                   </div>
 
-                  <h1 className="relative z-10 mt-3 font-display font-extrabold text-[clamp(2rem,3.8vw+0.75rem,3rem)] leading-tight text-ink">
+                  <h2 className="relative z-10 mt-3 break-words font-display font-extrabold text-[clamp(2rem,3.8vw+0.75rem,3rem)] leading-tight text-ink">
                     {topLabel},{' '}
                     <span className="inline-block rounded-full border-[3px] border-ink bg-surface px-4 py-0.5 text-ink shadow-[3px_3px_0_#1F1F1F] tabular-nums">
                       {topVotes} {topVotes === 1 ? 'vote' : 'votes'}
                     </span>
-                  </h1>
+                  </h2>
                 </div>
               )}
 
               {/* BEAT 2 & 3: Sequential Slamming Bar Chart */}
               {beat >= 2 &&
+                !nobodyAnswered &&
                 !isThinkAlike &&
                 !isRankIt &&
                 !isWhoKnowsWho &&
@@ -261,7 +309,9 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                     const widthPct = Math.max(10, Math.round((count / maxVotes) * 100));
                     const label = player
                       ? player.name
-                      : resultOptions[Number(key)] ?? `Option ${Number(key) + 1}`;
+                      : isHotTakes
+                        ? `Rating ${key}`
+                        : resultOptions[Number(key)] ?? `Option ${Number(key) + 1}`;
 
                     return (
                       <div key={key} className="space-y-1.5">
@@ -300,36 +350,47 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               {beat >= 2 &&
                 isPredictTheGroup &&
                 !result.voided &&
-                (result.predictionHits?.length ?? 0) > 0 && (
+                result.predictionHits !== undefined && (
                   <div className="mb-6 rounded-[18px] border-[3px] border-ink bg-mint-bg p-4 shadow-[4px_4px_0_#1F1F1F]">
-                    <p className="mb-3 font-marker text-lg font-bold text-ink">
-                      Read the room right:
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {result.predictionHits?.map((playerId) => {
-                        const player = findPlayer(playerId);
-                        return (
-                          <div
-                            key={playerId}
-                            className="flex flex-wrap items-center gap-2 rounded-full border-2 border-ink bg-surface px-2.5 py-1.5"
-                          >
-                            {player && (
-                              <Avatar
-                                name={player.name}
-                                color={player.color}
-                                size="xs"
-                              />
-                            )}
-                            <span className="font-bold text-ink">
-                              {player?.name ?? playerId}
-                            </span>
-                            <span className="rounded-full border-2 border-ink bg-winner px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
-                              Predicted it 🔮
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {result.predictionHits.length > 0 ? (
+                      <>
+                        <p className="mb-3 font-marker text-lg font-bold text-ink">
+                          Read the room right:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {result.predictionHits.map((playerId) => {
+                            const player = findPlayer(playerId);
+                            return (
+                              <div
+                                key={playerId}
+                                className="flex flex-wrap items-center gap-2 rounded-full border-2 border-ink bg-surface px-2.5 py-1.5"
+                              >
+                                {player && (
+                                  <Avatar
+                                    name={player.name}
+                                    color={player.color}
+                                    size="xs"
+                                  />
+                                )}
+                                <span className="font-bold text-ink">
+                                  {player?.name ?? 'A player'}
+                                </span>
+                                <span className="rounded-full border-2 border-ink bg-winner px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
+                                  Predicted it 🔮
+                                </span>
+                                <span className="rounded-full border-2 border-ink bg-surface px-2 py-0.5 font-mono text-xs font-extrabold text-ink">
+                                  +2
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="font-display text-lg font-extrabold text-ink">
+                        Nobody predicted it 🔮
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -350,7 +411,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <p className="font-display text-lg font-extrabold text-ink">
+                          <p className="min-w-0 break-words font-display text-lg font-extrabold text-ink">
                             &ldquo;{group.answer}&rdquo;
                           </p>
                           <span className="shrink-0 rounded-full border-2 border-ink bg-surface px-2.5 py-1 font-mono text-xs font-extrabold text-ink">
@@ -373,7 +434,14 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                                     size="xs"
                                   />
                                 )}
-                                {player?.name ?? playerId}
+                                <span className="max-w-40 break-words">
+                                  {player?.name ?? 'A player'}
+                                </span>
+                                {matched && (
+                                  <span className="shrink-0 rounded-full border-2 border-ink bg-winner px-2 py-0.5 font-mono text-xs font-extrabold text-ink">
+                                    +{result.scoreDelta[playerId] ?? 0}
+                                  </span>
+                                )}
                               </span>
                             );
                           })}
@@ -406,7 +474,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream font-mono text-sm font-extrabold text-ink">
                             #{position + 1}
                           </span>
-                          <span className="font-display font-extrabold text-ink">
+                          <span className="min-w-0 break-words font-display font-extrabold text-ink">
                             {resultOptions[optionIndex] ?? `Option ${optionIndex + 1}`}
                           </span>
                         </div>
@@ -417,51 +485,6 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                     );
                   })}
                 </ol>
-              )}
-
-              {beat >= 2 && isWhoKnowsWho && !result.voided && (
-                <div className="mb-6 space-y-3">
-                  {result.targetAnswer !== undefined && (
-                    <div className="rounded-[18px] border-[3px] border-ink bg-winner px-4 py-3 shadow-[4px_4px_0_#1F1F1F]">
-                      <p className="font-marker text-base text-ink">
-                        The real answer{answerTarget ? ` from ${answerTarget.name}` : ''}
-                      </p>
-                      <p className="mt-1 font-display text-xl font-extrabold text-ink">
-                        &ldquo;{result.targetAnswer}&rdquo;
-                      </p>
-                    </div>
-                  )}
-                  {(result.guesses ?? []).map((guess, index) => {
-                    const player = findPlayer(guess.playerId);
-                    return (
-                      <div
-                        key={`${guess.playerId}-${index}`}
-                        className={`flex items-center justify-between gap-3 rounded-[18px] border-[3px] border-ink px-4 py-3 shadow-[4px_4px_0_#1F1F1F] ${
-                          guess.correct ? 'bg-mint-bg' : 'bg-surface'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          {player && (
-                            <Avatar
-                              name={player.name}
-                              color={player.color}
-                              size="xs"
-                            />
-                          )}
-                          <span className="font-bold text-ink">
-                            {player?.name ?? guess.playerId}
-                          </span>
-                          <span className="truncate font-display font-extrabold text-ink">
-                            &ldquo;{guess.text}&rdquo;
-                          </span>
-                        </div>
-                        <span className="shrink-0 rounded-full border-2 border-ink bg-surface px-2.5 py-1 font-mono text-xs font-extrabold text-ink">
-                          {guess.correct ? '+2' : 'Miss'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
               )}
 
               {beat >= 2 && isLieDetector && result.liar && !result.voided && (
@@ -477,7 +500,7 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                     </p>
                     <span
                       className={`mt-4 inline-block -rotate-3 rounded-[12px] border-[4px] border-ink px-5 py-1 font-display text-3xl font-extrabold tracking-wider shadow-[3px_3px_0_#1F1F1F] ${
-                        result.liar.honest ? 'bg-mint-bg' : 'bg-tomato-bg text-white'
+                        result.liar.honest ? 'bg-mint-bg' : 'bg-tomato-bg text-ink'
                       }`}
                     >
                       {result.liar.honest ? 'TRUTH' : 'LIE'}
@@ -564,7 +587,11 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               )}
 
               {isWhoSaidIt && !result.voided && (
-                <WhoSaidItReveal room={room} result={result} beat={beat} />
+                <WhoSaidItReveal
+                  room={room}
+                  result={result}
+                  beat={beat === 5 ? 4 : beat}
+                />
               )}
 
               {isTwoTruths && !result.voided && (
@@ -572,22 +599,58 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                   room={room}
                   result={result}
                   statements={resultOptions}
-                  beat={beat}
+                  beat={beat === 5 ? 4 : beat}
                 />
               )}
 
-              {/* Optional Scale / Texts extras */}
-              {beat === 3 && result.scale && !result.voided && (
-                <div className="mb-5 rounded-[16px] border-2 border-ink bg-surface px-4 py-3 flex items-center justify-between shadow-[3px_3px_0_#1F1F1F]">
-                  <span className="text-sm sm:text-base font-bold text-ink">
-                    Room average
-                  </span>
-                  <span className="font-mono text-lg font-extrabold text-ink tabular-nums">
-                    {result.scale.average.toFixed(1)} / 5.0
-                  </span>
-                </div>
+              {beat >= 2 && isHotTakes && result.scale && !result.voided && (
+                <section className="mb-5 rounded-[18px] border-[3px] border-ink bg-surface p-4 shadow-[4px_4px_0_#1F1F1F]">
+                  <h2 className="mb-4 font-display text-lg font-extrabold text-ink">
+                    Votes by rating
+                  </h2>
+                  <div
+                    role="img"
+                    aria-label={`Vote counts from 1 to 5: ${result.scale.distribution
+                      .map((count, index) => `${index + 1}: ${count}`)
+                      .join(', ')}`}
+                    className="flex items-end gap-2 sm:gap-3"
+                  >
+                    {result.scale.distribution.map((count, index) => {
+                      const height = count === 0 ? 0 : Math.max(8, (count / maxScaleCount) * 100);
+                      return (
+                        <div
+                          key={index}
+                          aria-hidden="true"
+                          className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+                        >
+                          <span className="font-mono text-xs font-extrabold tabular-nums text-ink">
+                            {count}
+                          </span>
+                          <div className="flex h-24 w-full items-end overflow-hidden rounded-t-[10px] border-2 border-ink bg-cream">
+                            <div
+                              className="w-full bg-winner transition-[height] motion-reduce:transition-none"
+                              style={{ height: `${height}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-sm font-extrabold text-ink">
+                            {index + 1}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {beat >= 3 && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/15 pt-3">
+                      <span className="text-sm font-bold text-ink">Room average</span>
+                      <span className="font-mono text-lg font-extrabold tabular-nums text-ink">
+                        {result.scale.average.toFixed(1)} / 5.0
+                      </span>
+                    </div>
+                  )}
+                </section>
               )}
 
+              {/* Optional Text extras */}
               {beat === 3 &&
                 result.texts &&
                 result.texts.length > 0 &&
@@ -632,7 +695,9 @@ export const RevealScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
               {beat === finalBeat && !result.voided && (
                 <div className="mb-5 flex items-center justify-between rounded-[16px] border-[3px] border-ink bg-mint-bg px-4 py-3 shadow-[3px_3px_0_#1F1F1F]">
-                  <span className="font-display font-extrabold text-ink">Your points this round</span>
+                  <span className="font-display font-extrabold text-ink">
+                    {isRankIt ? 'Your ranking score' : 'Your points this round'}
+                  </span>
                   <span className="rounded-full border-2 border-ink bg-surface px-3 py-1 font-mono text-lg font-extrabold text-ink">
                     +{result.scoreDelta[room.meId] ?? 0}
                   </span>

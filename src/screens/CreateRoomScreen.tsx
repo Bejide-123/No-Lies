@@ -8,6 +8,7 @@ import { TopNav } from '../components/TopNav';
 import { ALL_MODES } from '../theme/modes';
 import { PACKS, PLAYABLE_MODES } from '../lib/gameConfig';
 import { MODE_META as MODE_INFO } from '../lib/modeMeta';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { ModeId, RoomActions, RoomConfig } from '../types';
 import { triggerTap } from '../utils/haptics';
 
@@ -25,6 +26,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
   actions,
   onBack,
 }) => {
+  const headingRef = usePhaseHeadingFocus();
   const [nickname, setNickname] = useState('Ada');
   const [modes, setModes] = useState<ModeId[]>(
     initialConfig?.modes.filter((mode) => PLAYABLE_MODES.includes(mode)) ??
@@ -38,6 +40,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
   const [contentLevel, setContentLevel] = useState<'GENERAL' | 'MIXED'>(
     initialConfig?.contentLevel ?? 'GENERAL'
   );
+  const [expandedMode, setExpandedMode] = useState<ModeId | null>(null);
 
   const toggleMode = (modeId: ModeId) => {
     triggerTap();
@@ -81,7 +84,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
       <main className="relative z-10 animate-screen-in w-full max-w-5xl mx-auto px-5 sm:px-8 lg:px-10 2xl:px-16 pt-4">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display font-extrabold text-[clamp(2.25rem,4vw+0.75rem,3.75rem)] leading-[1.02] tracking-tight text-ink">
+            <h1 ref={headingRef} tabIndex={-1} className="font-display font-extrabold text-[clamp(2.25rem,4vw+0.75rem,3.75rem)] leading-[1.02] tracking-tight text-ink focus:outline-none">
               Set the{' '}
               <span className="inline-block -rotate-2 motion-reduce:rotate-0">
                 <HighlightPill bg="lemon">chaos</HighlightPill>
@@ -113,7 +116,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               placeholder="e.g. Ada, Tunde, Chief..."
-              className="w-full max-w-md rounded-[16px] border-[3px] border-ink bg-surface px-4 py-3.5 text-lg font-display font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] placeholder:text-ink-muted/60 focus:bg-winner/15 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors"
+              className="w-full max-w-md rounded-[16px] border-[3px] border-ink bg-surface px-4 py-3.5 text-lg font-display font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] placeholder:text-ink-muted focus:bg-winner/15 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors"
             />
           </section>
 
@@ -133,18 +136,16 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                 const selected = modes.includes(mode.id);
                 const playable = PLAYABLE_MODES.includes(mode.id);
                 const tilt = idx % 2 === 0 ? '-rotate-[0.75deg]' : 'rotate-[0.75deg]';
+                const modeInfo = MODE_INFO[mode.id];
+                const helpOpen = expandedMode === mode.id;
+                const helpId = `mode-how-to-${mode.id}`;
                 return (
-                  <button
+                  <div
                     key={mode.id}
-                    type="button"
-                    disabled={!playable}
-                    onClick={() => {
-                      if (playable) toggleMode(mode.id);
-                    }}
-                    className={`relative text-left rounded-[18px] p-4 border-[3px] border-ink transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 ${
+                    className={`relative rounded-[18px] border-[3px] border-ink transition-all duration-[120ms] ${
                       playable
-                        ? 'cursor-pointer motion-reduce:rotate-0 motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0'
-                        : 'cursor-not-allowed opacity-45 grayscale'
+                        ? 'motion-reduce:rotate-0 motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0'
+                        : 'opacity-45 grayscale'
                     } ${
                       mode.tileBgClass
                     } ${tilt} ${
@@ -155,36 +156,68 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                           : 'shadow-[2px_2px_0_#1F1F1F]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <span className="text-2xl leading-none">{mode.emoji}</span>
-                      {playable ? (
-                        <span
-                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink transition-colors ${
-                            selected
-                              ? 'bg-ink text-winner'
-                              : 'bg-surface text-transparent'
-                          }`}
-                        >
-                          <Check className="h-3.5 w-3.5 stroke-[3]" />
-                        </span>
-                      ) : (
-                        <span className="rounded-full border-2 border-ink bg-surface px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink">
-                          Coming soon
+                    <button
+                      type="button"
+                      disabled={!playable}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (playable) toggleMode(mode.id);
+                      }}
+                      className="w-full rounded-[15px] p-4 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed"
+                    >
+                      <div className="mb-2 flex items-start justify-between gap-2 pr-12">
+                        <span aria-hidden="true" className="text-2xl leading-none">{modeInfo.emoji}</span>
+                        {playable ? (
+                          <span
+                            className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink transition-colors ${
+                              selected
+                                ? 'bg-ink text-winner'
+                                : 'bg-surface text-transparent'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <span className="rounded-full border-2 border-ink bg-surface px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                            Coming soon
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display text-base font-extrabold leading-snug text-ink sm:text-lg">
+                        {modeInfo.label}
+                      </h3>
+                      <p className="mt-1 break-words text-xs font-semibold leading-relaxed text-ink/90 sm:text-sm">
+                        {modeInfo.tagline}
+                      </p>
+                      {modeInfo.needsWriting && (
+                        <span className="mt-2 inline-flex rounded-full border-2 border-ink bg-winner px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
+                          <span aria-hidden="true">✍️</span> everyone writes something first
                         </span>
                       )}
-                    </div>
-                    <h3 className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug">
-                      {mode.name}
-                    </h3>
-                    <p className="mt-1 text-xs sm:text-sm font-semibold text-ink/90 leading-relaxed">
-                      {mode.description}
-                    </p>
-                    {MODE_INFO[mode.id].needsWriting && (
-                      <span className="mt-2 inline-flex rounded-full border-2 border-ink bg-winner px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wide text-ink">
-                        ✍️ everyone writes something first
-                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`How to play ${modeInfo.label}`}
+                      aria-expanded={helpOpen}
+                      aria-controls={helpId}
+                      onClick={() =>
+                        setExpandedMode((current) =>
+                          current === mode.id ? null : mode.id
+                        )
+                      }
+                      className="absolute right-2 top-2 flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-ink bg-surface font-display text-xl font-extrabold text-ink shadow-[2px_2px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent"
+                    >
+                      <span aria-hidden="true">?</span>
+                    </button>
+                    {helpOpen && (
+                      <p
+                        id={helpId}
+                        className="mx-4 mb-4 break-words rounded-[12px] border-2 border-ink bg-surface px-3 py-2 text-sm font-semibold leading-relaxed text-ink"
+                      >
+                        {modeInfo.howToPlay}
+                      </p>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -265,7 +298,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                       key={pack.id}
                       type="button"
                       onClick={() => togglePack(pack.id)}
-                      className={`inline-flex items-center gap-2 rounded-full border-[3px] border-ink px-4 py-2 min-h-[48px] text-sm font-extrabold transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 ${
+                      className={`inline-flex min-h-[52px] items-center gap-2 rounded-full border-[3px] border-ink px-4 py-2 text-sm font-extrabold transition-all duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 ${
                         active
                           ? 'bg-ink text-winner translate-x-[2px] translate-y-[2px] shadow-none'
                           : 'bg-surface text-ink shadow-[4px_4px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:rotate-[1.5deg]'
@@ -303,14 +336,14 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                     );
                     if (confirmed) setContentLevel('MIXED');
                   }}
-                  className={`relative h-8 w-14 shrink-0 rounded-full border-[3px] border-ink transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent ${
+                  className={`relative h-[52px] w-[84px] shrink-0 rounded-full border-[3px] border-ink transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent ${
                     contentLevel === 'MIXED' ? 'bg-tomato-bg' : 'bg-cream'
                   }`}
                 >
                   <span
                     className={`absolute top-1/2 h-5 w-5 rounded-full border-2 border-ink bg-surface shadow-sm transition-transform ${
                       contentLevel === 'MIXED'
-                        ? '-translate-y-1/2 translate-x-[20px]'
+                        ? '-translate-y-1/2 translate-x-[44px]'
                         : '-translate-y-1/2 translate-x-[3px]'
                     }`}
                   />

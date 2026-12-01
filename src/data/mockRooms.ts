@@ -1,4 +1,16 @@
-import type { CollectView, Player, RoomConfig, RoomView } from '../types';
+import type {
+  CollectView,
+  ModeId,
+  Player,
+  RoomConfig,
+  RoomView,
+  RoundResult,
+  ScoringRule,
+  Step,
+  Submission,
+} from '../types';
+import { MOCK_REFERENCE_NOW } from '../lib/mockTime';
+import { MODE_FIXTURE_STAGES, type ModeFixtureRoute, type ModeFixtureStage } from './mockFixtureRoutes';
 
 export const MOCK_PLAYERS: Player[] = [
   { id: 'p1', name: 'Ada', color: '#1FA3E0', connected: true, isHost: true, isSpectator: false },
@@ -18,8 +30,6 @@ export const DEFAULT_CONFIG: RoomConfig = {
 };
 
 // Fixed reference timestamp so pure components display deterministic countdowns
-export const MOCK_REFERENCE_NOW = 1795698000000;
-
 const LIE_DETECTOR_CONFIG: RoomConfig = {
   ...DEFAULT_CONFIG,
   modes: ['LIE_DETECTOR'],
@@ -33,6 +43,11 @@ const WHO_SAID_IT_CONFIG: RoomConfig = {
 const TWO_TRUTHS_CONFIG: RoomConfig = {
   ...DEFAULT_CONFIG,
   modes: ['TWO_TRUTHS'],
+};
+
+const WHO_KNOWS_WHO_CONFIG: RoomConfig = {
+  ...DEFAULT_CONFIG,
+  modes: ['WHO_KNOWS_WHO'],
 };
 
 const LIE_DETECTOR_HOT_SEAT_OPTIONS = [
@@ -342,8 +357,199 @@ function twoTruthsReveal(kind: TwoTruthsRevealKind): RoomView {
   };
 }
 
+const WKW_QUESTION = "What's your biggest pet peeve?";
+const WKW_GUESSES = [
+  'They leave every light on and complain about the bill.',
+  'They refuse to drink before brushing their teeth.',
+  'They need perfect silence before they can fall asleep.',
+];
+const WKW_LONG_GUESSES = [
+  'pneumonoultramicroscopicsilicovolcanoconiosis',
+  'They refuse to drink anything before brushing their teeth.',
+  'They need every room to be perfectly silent before sleeping.',
+];
+
+function whoKnowsWhoSteps(options = WKW_GUESSES): Step[] {
+  return [
+    {
+      input: 'TEXT',
+      prompt: `About Ada: ${WKW_QUESTION}`,
+      who: 'TARGET',
+      targetPlayerId: 'p1',
+      seconds: 30,
+    },
+    {
+      input: 'TEXT',
+      prompt: `Guess Ada's answer: ${WKW_QUESTION}`,
+      who: 'OTHERS',
+      targetPlayerId: 'p1',
+      seconds: 30,
+    },
+    {
+      input: 'PICK_MANY',
+      prompt: 'Ada, tap every guess that is right',
+      options,
+      who: 'TARGET',
+      targetPlayerId: 'p1',
+      seconds: 30,
+    },
+  ];
+}
+
+function whoKnowsWhoStepFixture({
+  stepIndex,
+  meId = 'p1',
+  submittedPlayerIds = [],
+  mySubmission,
+  options = WKW_GUESSES,
+}: {
+  stepIndex: 0 | 1 | 2;
+  meId?: string;
+  submittedPlayerIds?: string[];
+  mySubmission?: Submission;
+  options?: string[];
+}): RoomView {
+  const steps = whoKnowsWhoSteps(options).slice(0, stepIndex + 1);
+  return {
+    code: 'XK7P',
+    meId,
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: WHO_KNOWS_WHO_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120 },
+    round: {
+      index: 5,
+      modeId: 'WHO_KNOWS_WHO',
+      prompt: WKW_QUESTION,
+      scoring: 'MATCH_ONE',
+      steps,
+      stepIndex,
+      targetId: 'p1',
+      submittedPlayerIds,
+      ...(mySubmission ? { mySubmission } : {}),
+    },
+    history: [],
+  };
+}
+
+function whoKnowsWhoIntroFixture(): RoomView {
+  return { ...whoKnowsWhoStepFixture({ stepIndex: 0 }), phase: 'ROUND_INTRO' };
+}
+
+type WhoKnowsWhoRevealKind =
+  | 'MIXED'
+  | 'ALL_CORRECT'
+  | 'NONE_CORRECT'
+  | 'NO_GUESSES'
+  | 'VOIDED';
+
+function whoKnowsWhoReveal(kind: WhoKnowsWhoRevealKind): RoomView {
+  const guesses =
+    kind === 'MIXED'
+      ? [
+          { playerId: 'p2', text: WKW_GUESSES[0], correct: true },
+          { playerId: 'p3', text: 'They hate being asked to share food.', correct: false },
+          { playerId: 'p4', text: WKW_GUESSES[2], correct: true },
+        ]
+      : kind === 'ALL_CORRECT'
+        ? [
+            { playerId: 'p2', text: WKW_GUESSES[0], correct: true },
+            { playerId: 'p3', text: WKW_GUESSES[1], correct: true },
+            { playerId: 'p4', text: WKW_GUESSES[2], correct: true },
+          ]
+        : kind === 'NONE_CORRECT'
+          ? [
+              { playerId: 'p2', text: 'They hate being asked to share food.', correct: false },
+              { playerId: 'p3', text: 'They dislike loud music at breakfast.', correct: false },
+              { playerId: 'p4', text: 'They cannot stand rainy afternoons.', correct: false },
+            ]
+          : [];
+  const scoreDelta: Record<string, number> = { p1: guesses.filter((guess) => guess.correct).length };
+  guesses.forEach((guess) => {
+    scoreDelta[guess.playerId] = guess.correct ? 2 : 0;
+  });
+  const hasGuesses = guesses.length > 0;
+  const steps = whoKnowsWhoSteps().slice(
+    0,
+    kind === 'VOIDED' ? 1 : hasGuesses ? 3 : 2
+  );
+  const round = {
+    index: 5,
+    modeId: 'WHO_KNOWS_WHO' as const,
+    prompt: WKW_QUESTION,
+    scoring: 'MATCH_ONE' as const,
+    steps,
+    stepIndex: kind === 'VOIDED' ? 0 : hasGuesses ? 2 : 1,
+    targetId: 'p1',
+    submittedPlayerIds: hasGuesses ? guesses.map((guess) => guess.playerId) : [],
+  };
+  const meId = kind === 'ALL_CORRECT' ? 'p1' : 'p2';
+
+  return {
+    code: 'XK7P',
+    meId,
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: WHO_KNOWS_WHO_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 260, p2: 220, p3: 280, p4: 190, p5: 230, p6: 170 },
+    round,
+    lastResult: {
+      roundIndex: 5,
+      modeId: 'WHO_KNOWS_WHO',
+      prompt: WKW_QUESTION,
+      tally: {},
+      winnerKeys: [],
+      scoreDelta,
+      targetId: 'p1',
+      ...(kind === 'VOIDED'
+        ? { voided: true }
+        : { targetAnswer: 'They cannot stand people chewing with their mouth open.', guesses }),
+    },
+    history: [],
+  };
+}
+
+function revealFixture(
+  result: RoundResult,
+  { steps = [], submittedPlayerIds = [] }: { steps?: Step[]; submittedPlayerIds?: string[] } = {}
+): RoomView {
+  return {
+    code: 'XK7P',
+    meId: 'p2',
+    hostId: 'p1',
+    phase: 'REVEAL',
+    config: { ...DEFAULT_CONFIG, modes: [result.modeId] },
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 12000,
+    scores: { p1: 420, p2: 390, p3: 410, p4: 310, p5: 360, p6: 270 },
+    ...(steps.length > 0
+      ? {
+          round: {
+            index: result.roundIndex,
+            modeId: result.modeId,
+            prompt: result.prompt,
+            scoring: 'MATCH_MAJORITY' as const,
+            steps,
+            stepIndex: 0,
+            submittedPlayerIds,
+          },
+        }
+      : {}),
+    lastResult: result,
+    history: [],
+  };
+}
+
 export type MockRoomKey =
   | 'LOBBY'
+  | 'LOBBY_MIXED'
   | 'LOBBY_UNDER_MIN'
   | 'WHO_SAID_IT_VOTER'
   | 'WHO_SAID_IT_INTRO'
@@ -365,6 +571,29 @@ export type MockRoomKey =
   | 'TWO_TRUTHS_REVEAL_NONE_FOOLED'
   | 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED'
   | 'TWO_TRUTHS_REVEAL_NO_VOTES'
+  | 'THINK_ALIKE_REVEAL_MATCHED'
+  | 'THINK_ALIKE_REVEAL_NO_MATCHES'
+  | 'RANK_IT_REVEAL'
+  | 'RANK_IT_REVEAL_ONE_ANSWER'
+  | 'PREDICT_THE_GROUP_REVEAL_HITS'
+  | 'PREDICT_THE_GROUP_REVEAL_NO_HITS'
+  | 'HOT_TAKES_REVEAL'
+  | 'MOST_LIKELY_TO_REVEAL_NO_ANSWERS'
+  | 'WHO_KNOWS_WHO_INTRO'
+  | 'WHO_KNOWS_WHO_STEP0_TARGET'
+  | 'WHO_KNOWS_WHO_STEP0_WATCHER'
+  | 'WHO_KNOWS_WHO_STEP1_GUESSER'
+  | 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED'
+  | 'WHO_KNOWS_WHO_STEP1_TARGET'
+  | 'WHO_KNOWS_WHO_STEP2_TARGET'
+  | 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED'
+  | 'WHO_KNOWS_WHO_STEP2_WATCHER'
+  | 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES'
+  | 'WHO_KNOWS_WHO_REVEAL_MIXED'
+  | 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT'
+  | 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT'
+  | 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES'
+  | 'WHO_KNOWS_WHO_REVEAL_VOIDED'
   | 'COLLECT_WHO_SAID_IT'
   | 'COLLECT_WHO_SAID_IT_SUBMITTED'
   | 'COLLECT_TWO_TRUTHS'
@@ -389,9 +618,593 @@ export type MockRoomKey =
   | 'LIE_DETECTOR_REVEAL_LIE'
   | 'LIE_DETECTOR_REVEAL_VOIDED'
   | 'REVEAL'
+  | 'SUMMARY_AWARDS'
+  | 'SUMMARY_NO_AWARDS'
+  | 'SUMMARY_AWARDS_TIE'
+  | ModeFixtureRoute
   | 'SUMMARY';
 
+function summaryFixture(
+  history: RoundResult[],
+  players: Player[] = MOCK_PLAYERS
+): RoomView {
+  const scores = Object.fromEntries(players.map((player, index) => [player.id, 600 - index * 40]));
+  return {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'SUMMARY',
+    config: DEFAULT_CONFIG,
+    players,
+    totalRounds: 10,
+    scores,
+    history,
+  };
+}
+
+const SUMMARY_AWARD_HISTORY: RoundResult[] = [
+  {
+    roundIndex: 0,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p1',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p1: 3, p2: 1 },
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: ['p2'],
+      fooledIds: ['p3', 'p4', 'p5'],
+    },
+  },
+  {
+    roundIndex: 1,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p2',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p2: 1 },
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: ['p2'],
+      fooledIds: ['p6'],
+    },
+  },
+  {
+    roundIndex: 2,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p6',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: {},
+    voided: true,
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: ['p2', 'p7'],
+      fooledIds: ['p1', 'p3', 'p4', 'p5', 'p6'],
+    },
+  },
+  {
+    roundIndex: 3,
+    modeId: 'WHO_KNOWS_WHO',
+    prompt: 'What is their biggest pet peeve?',
+    targetId: 'p1',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p1: 3, p3: 6 },
+    targetAnswer: 'People chewing loudly.',
+    guesses: [
+      { playerId: 'p3', text: 'People chewing loudly.', correct: true },
+      { playerId: 'p3', text: 'People chewing loudly.', correct: true },
+      { playerId: 'p3', text: 'People chewing loudly.', correct: true },
+      { playerId: 'p7', text: 'People chewing loudly.', correct: true },
+    ],
+  },
+  {
+    roundIndex: 4,
+    modeId: 'WHO_SAID_IT',
+    prompt: 'Who wrote this confession?',
+    targetId: 'p4',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p4: 5 },
+  },
+  {
+    roundIndex: 5,
+    modeId: 'TWO_TRUTHS',
+    prompt: "Which statement is the lie in Tunde's set?",
+    targetId: 'p5',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p5: 4 },
+  },
+  {
+    roundIndex: 6,
+    modeId: 'MOST_LIKELY_TO',
+    prompt: 'Who will become famous?',
+    tally: { p6: 6, p5: 2 },
+    winnerKeys: ['p6'],
+    scoreDelta: {},
+  },
+  {
+    roundIndex: 7,
+    modeId: 'PREDICT_THE_GROUP',
+    prompt: 'Who will get the most votes?',
+    tally: { p6: 1, p5: 2 },
+    winnerKeys: ['p5'],
+    predictionHits: ['p5', 'p7'],
+    scoreDelta: {},
+  },
+  {
+    roundIndex: 8,
+    modeId: 'PREDICT_THE_GROUP',
+    prompt: 'Who will get the most votes this time?',
+    tally: {},
+    winnerKeys: [],
+    predictionHits: ['p5'],
+    scoreDelta: {},
+  },
+  {
+    roundIndex: 9,
+    modeId: 'THINK_ALIKE',
+    prompt: 'What is the best party snack?',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p2: 12, p1: 3, p7: 100 },
+  },
+];
+
+const SUMMARY_NO_AWARDS_HISTORY: RoundResult[] = [
+  {
+    roundIndex: 0,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p1',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: {},
+    voided: true,
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: ['p2'],
+      fooledIds: ['p3', 'p4'],
+    },
+  },
+  {
+    roundIndex: 1,
+    modeId: 'WHO_SAID_IT',
+    prompt: 'Who wrote this confession?',
+    targetId: 'p2',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p2: 0 },
+  },
+  {
+    roundIndex: 2,
+    modeId: 'PREDICT_THE_GROUP',
+    prompt: 'Who will get the most votes?',
+    tally: {},
+    winnerKeys: [],
+    predictionHits: [],
+    scoreDelta: {},
+  },
+  {
+    roundIndex: 3,
+    modeId: 'THINK_ALIKE',
+    prompt: 'What is the best party snack?',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p1: 0, p2: 0 },
+  },
+];
+
+const SUMMARY_TIE_HISTORY: RoundResult[] = [
+  {
+    roundIndex: 0,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p1',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p1: 2 },
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: [],
+      fooledIds: ['p3', 'p4'],
+    },
+  },
+  {
+    roundIndex: 1,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p2',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p2: 2 },
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: [],
+      fooledIds: ['p5', 'p6'],
+    },
+  },
+  {
+    roundIndex: 2,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'Who bluffed the table?',
+    targetId: 'p7',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p7: 6 },
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: [],
+      fooledIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+    },
+  },
+  {
+    roundIndex: 3,
+    modeId: 'LIE_DETECTOR',
+    prompt: 'A voided round should not count.',
+    targetId: 'p3',
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p3: 20 },
+    voided: true,
+    liar: {
+      claim: 'I have never missed a flight.',
+      honest: false,
+      correctIds: ['p3'],
+      fooledIds: ['p1', 'p2', 'p4', 'p5', 'p6', 'p7'],
+    },
+  },
+];
+
+interface ModeFixtureSpec {
+  input: Step['input'];
+  prompt: string;
+  options?: string[];
+  who?: Step['who'];
+  targetPlayerId?: string;
+  scoring: ScoringRule;
+}
+
+const MODE_FIXTURE_SPECS: Record<ModeId, ModeFixtureSpec> = {
+  MOST_LIKELY_TO: {
+    input: 'PICK_PLAYER',
+    prompt: "Who's most likely to become famous?",
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  PREDICT_THE_GROUP: {
+    input: 'PICK_PLAYER',
+    prompt: 'Who will get the most votes?',
+    who: 'ALL',
+    scoring: 'PREDICT_MAJORITY',
+  },
+  WHO_KNOWS_WHO: {
+    input: 'TEXT',
+    prompt: WKW_QUESTION,
+    who: 'TARGET',
+    targetPlayerId: 'p1',
+    scoring: 'MATCH_ONE',
+  },
+  HOT_TAKES: {
+    input: 'SCALE',
+    prompt: 'Showing up 90 minutes late to an Owambe is right on time.',
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  WOULD_YOU_RATHER: {
+    input: 'PICK_OPTION',
+    prompt: 'Which curse are you taking?',
+    options: ['Every voice note plays at 2x volume', 'Your ex sees your live location'],
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  NEVER_HAVE_I_EVER: {
+    input: 'PICK_OPTION',
+    prompt: 'Never have I ever pretended to be asleep to avoid a call.',
+    options: ['I have', "I haven't"],
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  RED_GREEN_FLAG: {
+    input: 'PICK_OPTION',
+    prompt: 'They still follow their ex. Red or green flag?',
+    options: ['Red flag 🚩', 'Green flag 💚'],
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  RANK_IT: {
+    input: 'RANK',
+    prompt: 'Rank these party snacks from GOAT to last resort.',
+    options: ['Party jollof', 'Puff-puff', 'Suya', 'Dodo'],
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+  TWO_TRUTHS: {
+    input: 'PICK_OPTION',
+    prompt: "Ada's three statements. Which one is the lie?",
+    options: TWO_TRUTHS_STATEMENTS,
+    who: 'OTHERS',
+    targetPlayerId: 'p1',
+    scoring: 'CATCH_LIAR',
+  },
+  LIE_DETECTOR: {
+    input: 'PICK_OPTION',
+    prompt: 'Have you ever pretended to be asleep to avoid a call?',
+    options: LIE_DETECTOR_HOT_SEAT_OPTIONS,
+    who: 'TARGET',
+    targetPlayerId: 'p1',
+    scoring: 'CATCH_LIAR',
+  },
+  WHO_SAID_IT: {
+    input: 'PICK_PLAYER',
+    prompt: `🕵️ Who wrote this? “${WHO_SAID_IT_CONFESSION}”`,
+    who: 'ALL',
+    scoring: 'GUESS_AUTHOR',
+  },
+  THINK_ALIKE: {
+    input: 'TEXT',
+    prompt: "What's a tiny thing that instantly improves your day?",
+    who: 'ALL',
+    scoring: 'MATCH_MAJORITY',
+  },
+};
+
+function modeFixtureSubmission(spec: ModeFixtureSpec): Submission {
+  switch (spec.input) {
+    case 'PICK_PLAYER':
+      return { kind: 'PLAYER', playerId: 'p3' };
+    case 'PICK_OPTION':
+      return { kind: 'OPTION', index: 1 };
+    case 'PICK_MANY':
+      return { kind: 'MANY', indexes: [] };
+    case 'SCALE':
+      return { kind: 'SCALE', value: 4 };
+    case 'TEXT':
+      return { kind: 'TEXT', text: 'A sample answer for the fixture.' };
+    case 'RANK':
+      return { kind: 'RANK', order: [2, 0, 3, 1] };
+  }
+}
+
+function modeFixtureReveal(modeId: ModeId, edge: boolean): RoomView {
+  if (edge) {
+    if (modeId === 'WHO_SAID_IT') return whoSaidItReveal('NO_VOTES');
+    if (modeId === 'TWO_TRUTHS') return twoTruthsReveal('NO_VOTES');
+    if (modeId === 'WHO_KNOWS_WHO') return whoKnowsWhoReveal('VOIDED');
+    if (modeId === 'THINK_ALIKE') return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+      tally: {},
+      winnerKeys: [],
+      groups: [
+        { answer: 'Fresh socks', playerIds: ['p1'] },
+        { answer: 'A long voice note', playerIds: ['p2'] },
+      ],
+      scoreDelta: { p1: 0, p2: 0 },
+    });
+    if (modeId === 'RANK_IT') {
+      return revealFixture(
+        {
+          roundIndex: 2,
+          modeId,
+          prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+          tally: {},
+          winnerKeys: ['0', '2', '3', '1'],
+          rankAverages: { '0': 1, '2': 2, '3': 3, '1': 4 },
+          scoreDelta: { p2: 12 },
+        },
+        {
+          steps: [{
+            input: 'RANK',
+            prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+            options: MODE_FIXTURE_SPECS[modeId].options,
+            seconds: 30,
+          }],
+          submittedPlayerIds: ['p2'],
+        }
+      );
+    }
+    if (modeId === 'PREDICT_THE_GROUP') {
+      return revealFixture({
+        roundIndex: 2,
+        modeId,
+        prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+        tally: { p3: 4, p2: 2 },
+        winnerKeys: ['p3'],
+        predictionHits: [],
+        scoreDelta: {},
+      });
+    }
+    if (modeId === 'HOT_TAKES') {
+      return revealFixture({
+        roundIndex: 2,
+        modeId,
+        prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+        tally: {},
+        winnerKeys: [],
+        scale: { average: 0, distribution: [0, 0, 0, 0, 0] },
+        scoreDelta: {},
+      });
+    }
+    if (modeId === 'LIE_DETECTOR') {
+      return revealFixture({
+        roundIndex: 2,
+        modeId,
+        prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+        tally: {},
+        winnerKeys: [],
+        voided: true,
+        targetId: 'p1',
+        scoreDelta: {},
+      });
+    }
+    return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+      tally: {},
+      winnerKeys: [],
+      scoreDelta: {},
+    });
+  }
+
+  if (modeId === 'WHO_SAID_IT') return whoSaidItReveal('MIXED');
+  if (modeId === 'TWO_TRUTHS') return twoTruthsReveal('MIXED');
+  if (modeId === 'WHO_KNOWS_WHO') return whoKnowsWhoReveal('MIXED');
+  if (modeId === 'LIE_DETECTOR') {
+    return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt: MODE_FIXTURE_SPECS[modeId].prompt,
+      tally: { '0': 1, '1': 4 },
+      winnerKeys: ['1'],
+      correctKey: '1',
+      targetId: 'p1',
+      liar: {
+        claim: 'NO',
+        honest: false,
+        correctIds: ['p2', 'p3', 'p4'],
+        fooledIds: ['p5'],
+      },
+      scoreDelta: { p1: 20, p2: 50, p3: 50, p4: 50, p5: 0 },
+    });
+  }
+
+  const prompt = MODE_FIXTURE_SPECS[modeId].prompt;
+  if (modeId === 'THINK_ALIKE') {
+    return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt,
+      tally: {},
+      winnerKeys: [],
+      groups: [{ answer: 'A perfect cup of tea', playerIds: ['p1', 'p2', 'p3'] }],
+      scoreDelta: { p1: 2, p2: 3, p3: 3 },
+    });
+  }
+  if (modeId === 'RANK_IT') {
+    return revealFixture(
+      {
+        roundIndex: 2,
+        modeId,
+        prompt,
+        tally: {},
+        winnerKeys: ['0', '2', '3', '1'],
+        rankAverages: { '0': 1.4, '2': 2.1, '3': 2.8, '1': 3.7 },
+        scoreDelta: { p1: 4, p2: 8, p3: 6 },
+      },
+      {
+        steps: [{
+          input: 'RANK',
+          prompt,
+          options: MODE_FIXTURE_SPECS[modeId].options,
+          seconds: 30,
+        }],
+        submittedPlayerIds: ['p1', 'p2', 'p3'],
+      }
+    );
+  }
+  if (modeId === 'PREDICT_THE_GROUP') {
+    return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt,
+      tally: { p3: 4, p2: 2 },
+      winnerKeys: ['p3'],
+      predictionHits: ['p1', 'p2'],
+      scoreDelta: { p1: 2, p2: 2 },
+    });
+  }
+  if (modeId === 'HOT_TAKES') {
+    return revealFixture({
+      roundIndex: 2,
+      modeId,
+      prompt,
+      tally: { '3': 1, '4': 3, '5': 2 },
+      winnerKeys: ['4'],
+      scale: { average: 4, distribution: [0, 0, 1, 3, 2] },
+      scoreDelta: { p1: 4, p2: 6, p3: 4 },
+    });
+  }
+  return revealFixture({
+    roundIndex: 2,
+    modeId,
+    prompt,
+    tally: { '0': 3, '1': 2 },
+    winnerKeys: ['0'],
+    scoreDelta: { p1: 2, p2: 2, p3: 0 },
+  });
+}
+
+function modeFixtureRoom(modeId: ModeId, stage: ModeFixtureStage): RoomView {
+  if (stage === 'REVEAL') return modeFixtureReveal(modeId, false);
+  if (stage === 'EDGE') return modeFixtureReveal(modeId, true);
+
+  const spec = MODE_FIXTURE_SPECS[modeId];
+  const isWatcher = stage === 'WATCHER';
+  const isLocked = stage === 'LOCKED';
+  const isTargetMode = modeId === 'WHO_KNOWS_WHO' || modeId === 'LIE_DETECTOR';
+  const meId = isWatcher ? COLLECT_SPECTATOR.id : isTargetMode ? 'p1' : 'p2';
+  const players = isWatcher ? [...MOCK_PLAYERS, COLLECT_SPECTATOR] : MOCK_PLAYERS;
+  const mySubmission = isLocked ? modeFixtureSubmission(spec) : undefined;
+
+  return {
+    code: 'XK7P',
+    meId,
+    hostId: 'p1',
+    phase: 'STEP_ACTIVE',
+    config: { ...DEFAULT_CONFIG, modes: [modeId] },
+    players,
+    totalRounds: 10,
+    phaseEndsAt: MOCK_REFERENCE_NOW + 20000,
+    scores: { p1: 210, p2: 180, p3: 240, p4: 150, p5: 190, p6: 120, ...(isWatcher ? { p7: 0 } : {}) },
+    round: {
+      index: 2,
+      modeId,
+      prompt: spec.prompt,
+      scoring: spec.scoring,
+      steps: [{
+        input: spec.input,
+        prompt: spec.prompt,
+        ...(spec.options ? { options: spec.options } : {}),
+        ...(spec.who ? { who: spec.who } : {}),
+        ...(spec.targetPlayerId ? { targetPlayerId: spec.targetPlayerId } : {}),
+        seconds: 30,
+      }],
+      stepIndex: 0,
+      ...(spec.targetPlayerId ? { targetId: spec.targetPlayerId } : {}),
+      submittedPlayerIds: isLocked ? [meId] : ['p3'],
+      ...(mySubmission ? { mySubmission } : {}),
+    },
+    history: [],
+  };
+}
+
+const MODE_FIXTURE_IDS = Object.keys(MODE_FIXTURE_SPECS) as ModeId[];
+const MODE_FIXTURE_ROOMS = Object.fromEntries(
+  MODE_FIXTURE_IDS.flatMap((modeId) =>
+    MODE_FIXTURE_STAGES.map((stage) => [
+      `${modeId}_${stage}`,
+      modeFixtureRoom(modeId, stage),
+    ])
+  )
+) as Record<ModeFixtureRoute, RoomView>;
+
 export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
+  ...MODE_FIXTURE_ROOMS,
   WHO_SAID_IT_VOTER: whoSaidItFixture(),
   WHO_SAID_IT_INTRO: whoSaidItIntroFixture(),
   WHO_SAID_IT_VOTER_LOCKED: whoSaidItFixture({ locked: true }),
@@ -417,6 +1230,160 @@ export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
   TWO_TRUTHS_REVEAL_NONE_FOOLED: twoTruthsReveal('NONE_FOOLED'),
   TWO_TRUTHS_REVEAL_EVERYONE_FOOLED: twoTruthsReveal('EVERYONE_FOOLED'),
   TWO_TRUTHS_REVEAL_NO_VOTES: twoTruthsReveal('NO_VOTES'),
+
+  THINK_ALIKE_REVEAL_MATCHED: revealFixture({
+    roundIndex: 3,
+    modeId: 'THINK_ALIKE',
+    prompt: "What's a tiny thing that instantly improves your day?",
+    tally: {},
+    winnerKeys: [],
+    groups: [
+      { answer: 'A perfect cup of tea', playerIds: ['p2', 'p3', 'p5'] },
+      { answer: 'A message from a friend', playerIds: ['p1', 'p4'] },
+      { answer: 'A quiet afternoon', playerIds: ['p6'] },
+    ],
+    scoreDelta: { p1: 2, p2: 3, p3: 3, p4: 2, p5: 3, p6: 0 },
+  }),
+  THINK_ALIKE_REVEAL_NO_MATCHES: revealFixture({
+    roundIndex: 3,
+    modeId: 'THINK_ALIKE',
+    prompt: "What's a tiny thing that instantly improves your day?",
+    tally: {},
+    winnerKeys: [],
+    groups: [
+      { answer: 'Fresh socks', playerIds: ['p1'] },
+      { answer: 'A long voice note', playerIds: ['p2'] },
+      { answer: 'Extra pepper', playerIds: ['p3'] },
+      { answer: 'The first rain', playerIds: ['p4'] },
+    ],
+    scoreDelta: { p1: 0, p2: 0, p3: 0, p4: 0 },
+  }),
+  RANK_IT_REVEAL: revealFixture(
+    {
+      roundIndex: 4,
+      modeId: 'RANK_IT',
+      prompt: 'Rank these party snacks from GOAT to last resort.',
+      tally: {},
+      winnerKeys: ['0', '2', '3', '1'],
+      rankAverages: { '0': 1.4, '2': 2.1, '3': 2.8, '1': 3.7 },
+      scoreDelta: { p1: 4, p2: 8, p3: 6, p4: 2, p5: 0, p6: 0 },
+    },
+    {
+      steps: [
+        {
+          input: 'RANK',
+          prompt: 'Rank these party snacks from GOAT to last resort.',
+          options: ['Party jollof', 'Puff-puff', 'Suya', 'Dodo'],
+          seconds: 30,
+        },
+      ],
+      submittedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+    }
+  ),
+  RANK_IT_REVEAL_ONE_ANSWER: revealFixture(
+    {
+      roundIndex: 4,
+      modeId: 'RANK_IT',
+      prompt: 'Rank these party snacks from GOAT to last resort.',
+      tally: {},
+      winnerKeys: ['2', '0', '1', '3'],
+      rankAverages: { '2': 1, '0': 2, '1': 3, '3': 4 },
+      scoreDelta: { p1: 0, p2: 12, p3: 0, p4: 0, p5: 0, p6: 0 },
+    },
+    {
+      steps: [
+        {
+          input: 'RANK',
+          prompt: 'Rank these party snacks from GOAT to last resort.',
+          options: ['Party jollof', 'Puff-puff', 'Suya', 'Dodo'],
+          seconds: 30,
+        },
+      ],
+      submittedPlayerIds: ['p2'],
+    }
+  ),
+  PREDICT_THE_GROUP_REVEAL_HITS: revealFixture({
+    roundIndex: 2,
+    modeId: 'PREDICT_THE_GROUP',
+    prompt: 'Who will get the most votes?',
+    tally: { p3: 4, p2: 2, p4: 1 },
+    winnerKeys: ['p3'],
+    predictionHits: ['p1', 'p2'],
+    scoreDelta: { p1: 2, p2: 2, p3: 0, p4: 0, p5: 0, p6: 0 },
+  }),
+  PREDICT_THE_GROUP_REVEAL_NO_HITS: revealFixture({
+    roundIndex: 2,
+    modeId: 'PREDICT_THE_GROUP',
+    prompt: 'Who will get the most votes?',
+    tally: { p3: 4, p2: 2, p4: 1 },
+    winnerKeys: ['p3'],
+    predictionHits: [],
+    scoreDelta: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
+  }),
+  HOT_TAKES_REVEAL: revealFixture({
+    roundIndex: 1,
+    modeId: 'HOT_TAKES',
+    prompt: 'Showing up 90 minutes late to an Owambe is right on time.',
+    tally: { '1': 1, '2': 0, '3': 1, '4': 3, '5': 2 },
+    winnerKeys: ['4'],
+    scale: { average: 3.9, distribution: [1, 0, 1, 3, 2] },
+    scoreDelta: { p1: 4, p2: 6, p3: 4, p4: 2, p5: 0, p6: 0 },
+  }),
+  MOST_LIKELY_TO_REVEAL_NO_ANSWERS: revealFixture({
+    roundIndex: 2,
+    modeId: 'MOST_LIKELY_TO',
+    prompt: "Who's most likely to become famous?",
+    tally: {},
+    winnerKeys: [],
+    scoreDelta: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
+  }),
+
+  WHO_KNOWS_WHO_INTRO: whoKnowsWhoIntroFixture(),
+  WHO_KNOWS_WHO_STEP0_TARGET: whoKnowsWhoStepFixture({ stepIndex: 0, meId: 'p1' }),
+  WHO_KNOWS_WHO_STEP0_WATCHER: whoKnowsWhoStepFixture({ stepIndex: 0, meId: 'p2' }),
+  WHO_KNOWS_WHO_STEP1_GUESSER: whoKnowsWhoStepFixture({
+    stepIndex: 1,
+    meId: 'p2',
+    submittedPlayerIds: ['p3', 'p4'],
+  }),
+  WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED: whoKnowsWhoStepFixture({
+    stepIndex: 1,
+    meId: 'p2',
+    submittedPlayerIds: ['p2', 'p3', 'p4'],
+    mySubmission: { kind: 'TEXT', text: 'They leave every light on.' },
+  }),
+  WHO_KNOWS_WHO_STEP1_TARGET: whoKnowsWhoStepFixture({
+    stepIndex: 1,
+    meId: 'p1',
+    submittedPlayerIds: ['p2', 'p4'],
+  }),
+  WHO_KNOWS_WHO_STEP2_TARGET: whoKnowsWhoStepFixture({
+    stepIndex: 2,
+    meId: 'p1',
+    submittedPlayerIds: ['p2', 'p3', 'p4'],
+  }),
+  WHO_KNOWS_WHO_STEP2_TARGET_SELECTED: whoKnowsWhoStepFixture({
+    stepIndex: 2,
+    meId: 'p1',
+    submittedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+    mySubmission: { kind: 'MANY', indexes: [0, 2] },
+  }),
+  WHO_KNOWS_WHO_STEP2_WATCHER: whoKnowsWhoStepFixture({
+    stepIndex: 2,
+    meId: 'p2',
+    submittedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+  }),
+  WHO_KNOWS_WHO_STEP2_LONG_GUESSES: whoKnowsWhoStepFixture({
+    stepIndex: 2,
+    meId: 'p1',
+    options: WKW_LONG_GUESSES,
+    submittedPlayerIds: ['p2', 'p3', 'p4'],
+  }),
+  WHO_KNOWS_WHO_REVEAL_MIXED: whoKnowsWhoReveal('MIXED'),
+  WHO_KNOWS_WHO_REVEAL_ALL_CORRECT: whoKnowsWhoReveal('ALL_CORRECT'),
+  WHO_KNOWS_WHO_REVEAL_NONE_CORRECT: whoKnowsWhoReveal('NONE_CORRECT'),
+  WHO_KNOWS_WHO_REVEAL_NO_GUESSES: whoKnowsWhoReveal('NO_GUESSES'),
+  WHO_KNOWS_WHO_REVEAL_VOIDED: whoKnowsWhoReveal('VOIDED'),
 
   COLLECT_WHO_SAID_IT: collectFixture({
     needs: ['WHO_SAID_IT'],
@@ -514,6 +1481,18 @@ export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
     hostId: 'p1',
     phase: 'LOBBY',
     config: DEFAULT_CONFIG,
+    players: MOCK_PLAYERS,
+    totalRounds: 10,
+    scores: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
+    history: [],
+  },
+
+  LOBBY_MIXED: {
+    code: 'XK7P',
+    meId: 'p1',
+    hostId: 'p1',
+    phase: 'LOBBY',
+    config: { ...DEFAULT_CONFIG, contentLevel: 'MIXED' },
     players: MOCK_PLAYERS,
     totalRounds: 10,
     scores: { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 },
@@ -987,6 +1966,16 @@ export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
     ],
     history: [],
   },
+
+  SUMMARY_AWARDS: summaryFixture(SUMMARY_AWARD_HISTORY, [
+    ...MOCK_PLAYERS,
+    COLLECT_SPECTATOR,
+  ]),
+  SUMMARY_NO_AWARDS: summaryFixture(SUMMARY_NO_AWARDS_HISTORY),
+  SUMMARY_AWARDS_TIE: summaryFixture(SUMMARY_TIE_HISTORY, [
+    ...MOCK_PLAYERS,
+    COLLECT_SPECTATOR,
+  ]),
 
   SUMMARY: {
     code: 'XK7P',

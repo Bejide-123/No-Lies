@@ -165,6 +165,7 @@ export interface RoomActions {
   onReact: (emoji: string) => void;
   onCopyCode: () => void;
   onShareWhatsApp: () => void;
+  onShareInviteWhatsApp: (code: string) => void;
   onReturnToLobby: () => void;
   onLeave: () => void;
 }

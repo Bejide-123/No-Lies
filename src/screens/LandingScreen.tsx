@@ -12,6 +12,7 @@ import {
 } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import { triggerTap } from '../utils/haptics';
 
 interface LandingScreenProps {
@@ -70,9 +71,14 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
   onJoinClick,
   onReact = () => {},
 }) => {
+  const headingRef = usePhaseHeadingFocus();
   const [cardIdx, setCardIdx] = useState(0);
 
   useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) return;
     const id = setInterval(() => {
       setCardIdx((prev) => (prev + 1) % EXAMPLE_CARDS.length);
     }, 3600);
@@ -100,7 +106,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
             triggerTap();
             onHostClick();
           }}
-          className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-winner px-4 py-1.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1F1F1F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] min-h-[44px] cursor-pointer whitespace-nowrap shrink-0 motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
+          className="inline-flex min-h-[52px] items-center gap-1 rounded-full border-2 border-ink bg-winner px-4 py-1.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1F1F1F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer whitespace-nowrap shrink-0 motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
         >
           <span>Host a room</span>
           <ChevronRight className="h-4 w-4 stroke-[3]" />
@@ -122,7 +128,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
             </div>
 
             {/* Mixed-Scale Chunky Headline */}
-            <h1 className="font-display font-extrabold text-[clamp(2.4rem,5vw+1rem,5rem)] leading-[0.98] tracking-[-0.03em] text-ink text-balance">
+            <h1 ref={headingRef} tabIndex={-1} className="font-display font-extrabold text-[clamp(2.4rem,5vw+1rem,5rem)] leading-[0.98] tracking-[-0.03em] text-ink text-balance focus:outline-none">
               No hiding.{' '}
               <span className="block sm:inline mt-2 sm:mt-0">
                 <span className="inline-block -rotate-2 motion-reduce:rotate-0">

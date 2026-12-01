@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react';
-import { DevSwitcher, type PreviewRoute } from './components/DevSwitcher';
-import { DevPreview } from './DevPreview';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { PreviewRoute } from './components/DevSwitcher';
 import GameRoot from './GameRoot';
 import { initSocket } from './lib/initSocket';
+import { Analytics } from '@vercel/analytics/react';
+
+const DevPreview = import.meta.env.DEV
+  ? lazy(() => import('./DevPreview').then((module) => ({ default: module.DevPreview })))
+  : null;
+const DevSwitcher = import.meta.env.DEV
+  ? lazy(() =>
+      import('./components/DevSwitcher').then((module) => ({
+        default: module.DevSwitcher,
+      }))
+    )
+  : null;
 
 export default function App() {
   const [previewRoute, setPreviewRoute] = useState<PreviewRoute | null>(null);
@@ -16,23 +27,27 @@ export default function App() {
 
   return (
     <>
-      {isDevPreview && previewRoute ? (
-        <DevPreview
-          route={previewRoute}
-          viewAsHost={viewAsHost}
-          onRouteChange={setPreviewRoute}
-        />
+      {isDevPreview && previewRoute && DevPreview ? (
+        <Suspense fallback={null}>
+          <DevPreview
+            route={previewRoute}
+            viewAsHost={viewAsHost}
+            onRouteChange={setPreviewRoute}
+          />
+        </Suspense>
       ) : (
         <GameRoot />
       )}
-      {import.meta.env.DEV && (
+      {import.meta.env.DEV && DevSwitcher && (
         <>
-          <DevSwitcher
-            activeRoute={previewRoute ?? 'LANDING'}
-            onSelectRoute={setPreviewRoute}
-            viewAsHost={viewAsHost}
-            onToggleHost={() => setViewAsHost((previous) => !previous)}
-          />
+          <Suspense fallback={null}>
+            <DevSwitcher
+              activeRoute={previewRoute ?? 'LANDING'}
+              onSelectRoute={setPreviewRoute}
+              viewAsHost={viewAsHost}
+              onToggleHost={() => setViewAsHost((previous) => !previous)}
+            />
+          </Suspense>
           {isDevPreview && (
             <button
               type="button"
@@ -44,6 +59,7 @@ export default function App() {
           )}
         </>
       )}
+      <Analytics />
     </>
   );
 }

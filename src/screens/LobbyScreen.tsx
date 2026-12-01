@@ -4,6 +4,7 @@ import { ActionButton } from '../components/ActionButton';
 import { Avatar } from '../components/Avatar';
 import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
+import { HowToPlaySheet } from '../components/HowToPlaySheet';
 import {
   MarkerAnnotation,
   StarburstSticker,
@@ -13,12 +14,15 @@ import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { MODE_META } from '../theme/modes';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { ScreenProps } from '../types';
 import { triggerTap } from '../utils/haptics';
 
 export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
+  const headingRef = usePhaseHeadingFocus();
   const [copied, setCopied] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
 
   const isHost = room.meId === room.hostId;
   const activePlayers = room.players.filter((p) => !p.isSpectator);
@@ -49,18 +53,27 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 triggerTap();
                 setMobileSheetOpen(true);
               }}
-              className="lg:hidden inline-flex items-center gap-1.5 rounded-full bg-winner border-[2.5px] border-ink px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] min-h-[44px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
+              className="lg:hidden inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-[2.5px] border-ink bg-winner px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>Table ({activePlayers.length})</span>
             </button>
+            <div className="hidden lg:block">
+              <ActionButton
+                variant="ghost"
+                onClick={() => setHowToPlayOpen(true)}
+                className="w-auto px-3 text-sm"
+              >
+                How to play
+              </ActionButton>
+            </div>
             <button
               type="button"
               onClick={() => {
                 triggerTap();
                 actions.onLeave();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface border-[2.5px] border-ink px-3.5 py-2 text-xs sm:text-sm font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:bg-tomato-bg hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors min-h-[44px] cursor-pointer"
+              className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-[2.5px] border-ink bg-surface px-3.5 py-2 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:bg-tomato-bg hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors sm:text-sm cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>Leave</span>
@@ -70,6 +83,9 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
       />
 
       <main className="relative z-10 animate-screen-in flex-1 w-full max-w-5xl mx-auto px-5 sm:px-8 lg:px-10 2xl:px-16 pt-4">
+        <h1 ref={headingRef} tabIndex={-1} className="sr-only focus:outline-none">
+          Room lobby
+        </h1>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Main Content */}
           <div className="lg:col-span-7 space-y-6">
@@ -79,7 +95,7 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 <StarburstSticker label="TICKET TO PLAY" bg="#FFD43B" textColor="#1F1F1F" />
                 <MarkerAnnotation text="drop in the group chat" arrowDirection="down-left" />
                 {room.config.contentLevel === 'MIXED' && (
-                  <span className="inline-flex items-center rounded-full border-[3px] border-ink bg-tomato-bg px-3 py-1.5 font-mono text-xs font-extrabold uppercase tracking-wider text-white shadow-[3px_3px_0_#1F1F1F]">
+                  <span className="inline-flex items-center rounded-full border-[3px] border-ink bg-tomato-bg px-3 py-1.5 font-mono text-xs font-extrabold uppercase tracking-wider text-ink shadow-[3px_3px_0_#1F1F1F]">
                     18+ ON
                   </span>
                 )}
@@ -109,11 +125,19 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 </ActionButton>
                 <ActionButton
                   variant="primary"
-                  onClick={actions.onShareWhatsApp}
+                  onClick={() => actions.onShareInviteWhatsApp(room.code)}
                   icon={<Share2 className="h-4 w-4 stroke-[2.5]" />}
                 >
                   Share on WhatsApp
                 </ActionButton>
+                <div className="lg:hidden">
+                  <ActionButton
+                    variant="ghost"
+                    onClick={() => setHowToPlayOpen(true)}
+                  >
+                    How to play
+                  </ActionButton>
+                </div>
               </div>
             </section>
 
@@ -171,7 +195,7 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                               you
                             </span>
                           ) : !player.connected ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-tomato-bg">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink">
                               <WifiOff className="h-3 w-3" aria-hidden="true" />
                               <span>Offline</span>
                             </span>
@@ -233,7 +257,7 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                       </ActionButton>
                       {!canStart && (
                         <p className="font-marker text-base text-ink">
-                          Need {slotsNeeded} more friend{slotsNeeded === 1 ? '' : 's'} to start!
+                          Need at least 3 players to start.
                         </p>
                       )}
                     </div>
@@ -275,6 +299,11 @@ export const LobbyScreen: React.FC<ScreenProps> = ({ room, actions }) => {
           </div>
         </div>
       </main>
+      <HowToPlaySheet
+        modes={room.config.modes}
+        open={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+      />
     </div>
   );
 };

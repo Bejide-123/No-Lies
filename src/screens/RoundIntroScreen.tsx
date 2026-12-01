@@ -9,9 +9,11 @@ import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { MODE_META } from '../theme/modes';
 import { MODE_META as MODE_INFO } from '../lib/modeMeta';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { ScreenProps } from '../types';
 
 export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
+  const headingRef = usePhaseHeadingFocus();
   const round = room.round;
   if (!round) return null;
 
@@ -29,6 +31,9 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
   const twoTruthsAuthor = publicTargetId
     ? room.players.find((player) => player.id === publicTargetId)
     : undefined;
+  const firstAppearance = !room.history.some(
+    (result) => result.modeId === round.modeId
+  );
   const isHost = room.meId === room.hostId;
   const roundNum = String(round.index + 1).padStart(2, '0');
 
@@ -73,8 +78,8 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               </div>
 
               <div className="space-y-3">
-                <div className="text-5xl leading-none select-none">{modeInfo.emoji}</div>
-                <h1 className="font-display font-extrabold text-[clamp(2rem,4vw+0.75rem,3.25rem)] leading-tight text-ink">
+                <div aria-hidden="true" className="text-5xl leading-none select-none">{modeInfo.emoji}</div>
+                <h1 ref={headingRef} tabIndex={-1} className="font-display font-extrabold text-[clamp(2rem,4vw+0.75rem,3.25rem)] leading-tight text-ink focus:outline-none">
                   <HighlightPill size="lg" bg="lemon">
                     {modeInfo.label}
                   </HighlightPill>
@@ -89,9 +94,18 @@ export const RoundIntroScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                       ? `🤥 ${twoTruthsAuthor?.name ?? 'A player'}'s three statements are up`
                       : modeInfo.tagline}
                 </p>
+                {firstAppearance && (
+                  <p className={`mx-auto max-w-lg break-words text-sm font-semibold leading-relaxed ${
+                    round.modeId === 'RED_GREEN_FLAG' ? 'text-ink' : 'text-ink-muted'
+                  }`}>
+                    {modeInfo.howToPlay}
+                  </p>
+                )}
                 {isHotSeatMode && round.targetId && (
-                  <p className="font-display font-extrabold text-ink">
-                    🕵️ {hotSeatPlayer?.name ?? 'A player'} is in the hot seat
+                  <p className="break-words font-display font-extrabold text-ink">
+                    {round.modeId === 'WHO_KNOWS_WHO'
+                      ? `🧠 ${hotSeatPlayer?.name ?? 'A player'} is under the microscope`
+                      : `🕵️ ${hotSeatPlayer?.name ?? 'A player'} is in the hot seat`}
                   </p>
                 )}
                 {round.modeId !== 'WHO_SAID_IT' && (

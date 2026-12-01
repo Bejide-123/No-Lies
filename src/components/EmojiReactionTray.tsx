@@ -32,7 +32,12 @@ export const EmojiReactionTray: React.FC<EmojiReactionTrayProps> = ({
     const uid = Date.now() + Math.random();
     const offsetX = Math.round((Math.random() - 0.5) * 60);
     setLocalExtra((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
-    setFloating((prev) => [...prev.slice(-12), { uid, emoji, offsetX }]);
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!prefersReducedMotion) {
+      setFloating((prev) => [...prev.slice(-12), { uid, emoji, offsetX }]);
+    }
     onReact(emoji);
   };
 
@@ -63,7 +68,7 @@ export const EmojiReactionTray: React.FC<EmojiReactionTrayProps> = ({
               key={emoji}
               type="button"
               onClick={() => handleTap(emoji)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-cream border-2 border-ink px-3 py-1.5 min-h-[44px] text-sm font-extrabold text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 hover:rotate-[3deg] hover:bg-winner active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-y-0 motion-reduce:hover:rotate-0"
+              className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-sm font-extrabold text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 hover:rotate-[3deg] hover:bg-winner active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-y-0 motion-reduce:hover:rotate-0"
               aria-label={`React with ${emoji}`}
             >
               <span className="text-base leading-none">{emoji}</span>

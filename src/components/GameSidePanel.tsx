@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Users, Wifi, WifiOff, X } from 'lucide-react';
 import type { RoomActions, RoomView } from '../types';
 import { triggerTap } from '../utils/haptics';
@@ -57,7 +57,7 @@ export const GameSidePanelContent: React.FC<{
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-full border-[2.5px] border-ink bg-winner px-3.5 py-2 min-h-[40px] text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1F1F1F] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
+            className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-[2.5px] border-ink bg-winner px-3.5 py-2 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1F1F1F] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-all duration-[120ms] cursor-pointer motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
           >
             {copied ? (
               <>
@@ -148,7 +148,7 @@ export const GameSidePanelContent: React.FC<{
                         ) : (
                           <>
                             <WifiOff className="h-3 w-3 text-tomato-bg" aria-hidden="true" />
-                            <span className="text-tomato-bg">Offline</span>
+                            <span className="text-ink">Offline</span>
                           </>
                         )}
                       </p>
@@ -186,6 +186,57 @@ export const GameSidePanel: React.FC<GameSidePanelProps> = ({
   mobileOpen = false,
   onMobileClose,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onMobileCloseRef = useRef(onMobileClose);
+  onMobileCloseRef.current = onMobileClose;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onMobileCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [mobileOpen]);
+
   return (
     <>
       {/* Persistent Desktop / Laptop Side Panel */}
@@ -203,27 +254,30 @@ export const GameSidePanel: React.FC<GameSidePanelProps> = ({
           className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-ink/55"
           role="dialog"
           aria-modal="true"
-          aria-label="Room players and details"
+          aria-labelledby="room-details-title"
           onClick={onMobileClose}
         >
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             className="animate-screen-in no-scrollbar max-h-[82dvh] overflow-y-auto rounded-t-[24px] border-t-[3px] border-x-[3px] border-ink bg-cream p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
               <div className="inline-flex items-center gap-2">
-                <Users className="h-5 w-5 text-ink stroke-[2.5]" />
-                <span className="font-display font-extrabold text-xl text-ink">
+                <Users className="h-5 w-5 text-ink stroke-[2.5]" aria-hidden="true" />
+                <h2 id="room-details-title" className="font-display font-extrabold text-xl text-ink">
                   Who&apos;s at the table
-                </span>
+                </h2>
               </div>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={onMobileClose}
                 aria-label="Close room details"
-                className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_#1F1F1F] hover:bg-winner focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors cursor-pointer"
+                className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_#1F1F1F] hover:bg-winner focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors cursor-pointer"
               >
-                <X className="h-5 w-5 stroke-[2.5]" />
+                <X className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
               </button>
             </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { CreateRoomScreen } from './screens/CreateRoomScreen';
 import { CollectScreen } from './screens/CollectScreen';
 import { JoinRoomScreen } from './screens/JoinRoomScreen';
@@ -10,16 +11,40 @@ import { ScoreboardScreen } from './screens/ScoreboardScreen';
 import { ShareCardScreen } from './screens/ShareCardScreen';
 import { VotingScreen } from './screens/VotingScreen';
 import { roomActions } from './lib/roomActions';
+import { usePhaseHeadingFocus } from './lib/usePhaseHeadingFocus';
 import { useRoomStore } from './store/roomStore';
+import type { Phase } from './types';
 
 type PreRoomScreen = 'LANDING' | 'CREATE_ROOM' | 'JOIN_ROOM';
 
+const PHASE_ANNOUNCEMENTS: Record<Phase, string> = {
+  LOBBY: 'Lobby',
+  COLLECT: 'Collect your answers',
+  ROUND_INTRO: 'Round introduction',
+  STEP_ACTIVE: 'Question in progress',
+  REVEAL: 'Round results',
+  SUMMARY: 'Final scores',
+};
+
+function PhaseAnnouncement({ phase }: { phase: Phase }) {
+  return (
+    <span className="sr-only" aria-live="polite" aria-atomic="true">
+      {PHASE_ANNOUNCEMENTS[phase]}
+    </span>
+  );
+}
+
 function WaitingForRoomUpdate({ message }: { message: string }) {
+  const headingRef = usePhaseHeadingFocus();
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-sky-bg px-5 text-center text-ink">
-      <p className="rounded-2xl border-[3px] border-ink bg-surface px-6 py-5 font-display text-lg font-extrabold shadow-[4px_4px_0_#1F1F1F]">
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="max-w-full break-words rounded-2xl border-[3px] border-ink bg-surface px-6 py-5 font-display text-lg font-extrabold shadow-[4px_4px_0_#1F1F1F] focus:outline-none"
+      >
         {message}
-      </p>
+      </h1>
     </main>
   );
 }
@@ -30,6 +55,7 @@ export default function GameRoot() {
   const room = useRoomStore((state) => state.room);
   const error = useRoomStore((state) => state.error);
   const connected = useRoomStore((state) => state.connected);
+  const setError = useRoomStore((state) => state.setError);
 
   useEffect(() => {
     if (room?.phase !== 'SUMMARY') setShowShareCard(false);
@@ -67,7 +93,7 @@ export default function GameRoot() {
     return (
       <>
         {screen}
-        <ConnectionStatus connected={connected} error={error} />
+        <ConnectionStatus connected={connected} error={error} onDismiss={() => setError(null)} />
       </>
     );
   }
@@ -86,7 +112,10 @@ export default function GameRoot() {
       screen = room.round ? (
         <RoundIntroScreen {...props} />
       ) : (
-        <WaitingForRoomUpdate message="The round is starting. Waiting for game details…" />
+        <WaitingForRoomUpdate
+          key={room.phase}
+          message="The round is starting. Waiting for game details…"
+        />
       );
       break;
     case 'STEP_ACTIVE':
@@ -96,7 +125,10 @@ export default function GameRoot() {
       screen = room.lastResult ? (
         <RevealScreen {...props} />
       ) : (
-        <WaitingForRoomUpdate message="Waiting for the round results…" />
+        <WaitingForRoomUpdate
+          key={room.phase}
+          message="Waiting for the round results…"
+        />
       );
       break;
     case 'SUMMARY':
@@ -116,35 +148,68 @@ export default function GameRoot() {
 
   return (
     <>
+      <PhaseAnnouncement phase={room.phase} />
       {screen}
-      <ConnectionStatus connected={connected} error={error} />
+      {room.phase !== 'LOBBY' && room.phase !== 'COLLECT' &&
+        room.players.find((player) => player.id === room.meId)?.isSpectator && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`pointer-events-none fixed inset-x-4 z-30 mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border-2 border-ink bg-surface px-4 py-2 text-center text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] ${
+              connected
+                ? 'top-[calc(env(safe-area-inset-top)+5rem)]'
+                : 'top-[calc(env(safe-area-inset-top)+8rem)]'
+            }`}
+          >
+            You&apos;re watching this game.
+          </div>
+        )}
+      <ConnectionStatus
+        connected={connected}
+        inGame={room.phase !== 'LOBBY'}
+        error={error}
+        onDismiss={() => setError(null)}
+      />
     </>
   );
 }
 
 function ConnectionStatus({
   connected,
+  inGame,
   error,
+  onDismiss,
 }: {
   connected: boolean;
+  inGame?: boolean;
   error: string | null;
+  onDismiss: () => void;
 }) {
   return (
     <>
-      {!connected && (
+      {!connected && inGame && (
         <div
           role="status"
-          className="fixed bottom-4 left-4 z-40 rounded-full border-2 border-ink bg-surface px-4 py-2 text-xs font-bold text-ink shadow-[3px_3px_0_#1F1F1F]"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+5rem)] z-40 -translate-x-1/2 rounded-full border-2 border-ink bg-surface px-4 py-2 text-xs font-bold text-ink shadow-[3px_3px_0_#1F1F1F]"
         >
-          Connecting to the game server…
+          Reconnecting…
         </div>
       )}
       {error && (
         <div
           role="alert"
-          className="fixed bottom-4 left-4 z-50 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-ink bg-tomato-bg px-4 py-3 text-sm font-bold text-white shadow-[3px_3px_0_#1F1F1F]"
+          className="fixed left-4 right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-50 mx-auto flex max-w-xl items-start justify-between gap-3 rounded-2xl border-2 border-ink bg-tomato-bg px-4 py-3 text-sm font-bold text-ink shadow-[3px_3px_0_#1F1F1F]"
         >
-          {error}
+          <p className="min-w-0 break-words py-3">{error}</p>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss error"
+            className="flex min-h-[52px] min-w-[52px] shrink-0 items-center justify-center rounded-full border-2 border-ink/70 text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ink"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
       )}
     </>

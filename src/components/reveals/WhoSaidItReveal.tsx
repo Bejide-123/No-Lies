@@ -69,7 +69,7 @@ export const WhoSaidItReveal: React.FC<WhoSaidItRevealProps> = ({
           ) : (
             <Mascot mood="shocked" size="lg" color="#FFFFFF" />
           )}
-          <div className="max-w-full -rotate-2 break-words rounded-[16px] border-[3px] border-ink bg-tomato-bg px-5 py-2 font-display text-2xl font-extrabold text-white shadow-[3px_3px_0_#1F1F1F]">
+          <div className="max-w-full -rotate-2 break-words rounded-[16px] border-[3px] border-ink bg-tomato-bg px-5 py-2 font-display text-2xl font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F]">
             {author?.name ?? 'A player'}
           </div>
           {author?.id === room.meId && (

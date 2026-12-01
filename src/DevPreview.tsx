@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MOCK_ROOMS } from './data/mockRooms';
+import { MODE_FIXTURE_STAGES, type ModeFixtureRoute } from './data/mockFixtureRoutes';
 import { CollectScreen } from './screens/CollectScreen';
 import { CreateRoomScreen } from './screens/CreateRoomScreen';
 import { JoinRoomScreen } from './screens/JoinRoomScreen';
@@ -12,6 +13,10 @@ import { ShareCardScreen } from './screens/ShareCardScreen';
 import { VotingScreen } from './screens/VotingScreen';
 import type { CollectInput, RoomActions, RoomView, Submission } from './types';
 import type { PreviewRoute } from './components/DevSwitcher';
+
+function isModeFixtureRoute(route: PreviewRoute): route is ModeFixtureRoute {
+  return MODE_FIXTURE_STAGES.some((stage) => route.endsWith(`_${stage}`));
+}
 
 interface DevPreviewProps {
   route: PreviewRoute;
@@ -36,6 +41,8 @@ export function DevPreview({
       switch (route) {
         case 'LOBBY':
           return MOCK_ROOMS.LOBBY;
+        case 'LOBBY_MIXED':
+          return MOCK_ROOMS.LOBBY_MIXED;
         case 'LOBBY_UNDER_MIN':
           return MOCK_ROOMS.LOBBY_UNDER_MIN;
         case 'WHO_SAID_IT_VOTER':
@@ -78,6 +85,52 @@ export function DevPreview({
           return MOCK_ROOMS.TWO_TRUTHS_REVEAL_EVERYONE_FOOLED;
         case 'TWO_TRUTHS_REVEAL_NO_VOTES':
           return MOCK_ROOMS.TWO_TRUTHS_REVEAL_NO_VOTES;
+        case 'THINK_ALIKE_REVEAL_MATCHED':
+          return MOCK_ROOMS.THINK_ALIKE_REVEAL_MATCHED;
+        case 'THINK_ALIKE_REVEAL_NO_MATCHES':
+          return MOCK_ROOMS.THINK_ALIKE_REVEAL_NO_MATCHES;
+        case 'RANK_IT_REVEAL':
+          return MOCK_ROOMS.RANK_IT_REVEAL;
+        case 'RANK_IT_REVEAL_ONE_ANSWER':
+          return MOCK_ROOMS.RANK_IT_REVEAL_ONE_ANSWER;
+        case 'PREDICT_THE_GROUP_REVEAL_HITS':
+          return MOCK_ROOMS.PREDICT_THE_GROUP_REVEAL_HITS;
+        case 'PREDICT_THE_GROUP_REVEAL_NO_HITS':
+          return MOCK_ROOMS.PREDICT_THE_GROUP_REVEAL_NO_HITS;
+        case 'HOT_TAKES_REVEAL':
+          return MOCK_ROOMS.HOT_TAKES_REVEAL;
+        case 'MOST_LIKELY_TO_REVEAL_NO_ANSWERS':
+          return MOCK_ROOMS.MOST_LIKELY_TO_REVEAL_NO_ANSWERS;
+        case 'WHO_KNOWS_WHO_INTRO':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_INTRO;
+        case 'WHO_KNOWS_WHO_STEP0_TARGET':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP0_TARGET;
+        case 'WHO_KNOWS_WHO_STEP0_WATCHER':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP0_WATCHER;
+        case 'WHO_KNOWS_WHO_STEP1_GUESSER':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP1_GUESSER;
+        case 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED;
+        case 'WHO_KNOWS_WHO_STEP1_TARGET':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP1_TARGET;
+        case 'WHO_KNOWS_WHO_STEP2_TARGET':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP2_TARGET;
+        case 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP2_TARGET_SELECTED;
+        case 'WHO_KNOWS_WHO_STEP2_WATCHER':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP2_WATCHER;
+        case 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_STEP2_LONG_GUESSES;
+        case 'WHO_KNOWS_WHO_REVEAL_MIXED':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_REVEAL_MIXED;
+        case 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_REVEAL_ALL_CORRECT;
+        case 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_REVEAL_NONE_CORRECT;
+        case 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_REVEAL_NO_GUESSES;
+        case 'WHO_KNOWS_WHO_REVEAL_VOIDED':
+          return MOCK_ROOMS.WHO_KNOWS_WHO_REVEAL_VOIDED;
         case 'COLLECT_WHO_SAID_IT':
           return MOCK_ROOMS.COLLECT_WHO_SAID_IT;
         case 'COLLECT_WHO_SAID_IT_SUBMITTED':
@@ -126,11 +179,17 @@ export function DevPreview({
           return MOCK_ROOMS.LIE_DETECTOR_REVEAL_VOIDED;
         case 'REVEAL':
           return MOCK_ROOMS.REVEAL;
+        case 'SUMMARY_AWARDS':
+          return MOCK_ROOMS.SUMMARY_AWARDS;
+        case 'SUMMARY_NO_AWARDS':
+          return MOCK_ROOMS.SUMMARY_NO_AWARDS;
+        case 'SUMMARY_AWARDS_TIE':
+          return MOCK_ROOMS.SUMMARY_AWARDS_TIE;
         case 'SUMMARY':
         case 'SHARE_CARD':
           return MOCK_ROOMS.SUMMARY;
         default:
-          return MOCK_ROOMS.LOBBY;
+          return isModeFixtureRoute(route) ? MOCK_ROOMS[route] : MOCK_ROOMS.LOBBY;
       }
     })();
 
@@ -147,6 +206,12 @@ export function DevPreview({
       route === 'TWO_TRUTHS_AUTHOR' ||
       route === 'WHO_SAID_IT_REVEAL_MIXED' ||
       route === 'TWO_TRUTHS_REVEAL_MIXED' ||
+      route === 'WHO_KNOWS_WHO_STEP0_TARGET' ||
+      route === 'WHO_KNOWS_WHO_STEP1_TARGET' ||
+      route === 'WHO_KNOWS_WHO_STEP2_TARGET' ||
+      route === 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED' ||
+      route === 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES' ||
+      route === 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT' ||
       route === 'LIE_DETECTOR_TARGET' ||
       route === 'LIE_DETECTOR_HOT_SEAT'
     ) {
@@ -160,10 +225,21 @@ export function DevPreview({
       route === 'TWO_TRUTHS_INTRO' ||
       route === 'TWO_TRUTHS_VOTER_LOCKED' ||
       route === 'TWO_TRUTHS_LONG_STATEMENTS' ||
+      route === 'WHO_KNOWS_WHO_INTRO' ||
+      route === 'WHO_KNOWS_WHO_STEP0_WATCHER' ||
+      route === 'WHO_KNOWS_WHO_STEP1_GUESSER' ||
+      route === 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED' ||
+      route === 'WHO_KNOWS_WHO_STEP2_WATCHER' ||
+      route === 'WHO_KNOWS_WHO_REVEAL_MIXED' ||
+      route === 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT' ||
+      route === 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES' ||
+      route === 'WHO_KNOWS_WHO_REVEAL_VOIDED' ||
       route === 'LIE_DETECTOR_WATCHER' ||
       route === 'LIE_DETECTOR_VOTER'
     ) {
       fixedPlayerId = 'p2';
+    } else if (isModeFixtureRoute(route)) {
+      fixedPlayerId = base.meId;
     }
     const meId =
       fixedPlayerId ??
@@ -212,6 +288,22 @@ export function DevPreview({
       else if (route.startsWith('COLLECT_')) onRouteChange('ROUND_INTRO');
       else if (route === 'WHO_SAID_IT_INTRO') onRouteChange('WHO_SAID_IT_VOTER');
       else if (route === 'TWO_TRUTHS_INTRO') onRouteChange('TWO_TRUTHS_VOTER');
+      else if (route === 'WHO_KNOWS_WHO_INTRO') onRouteChange('WHO_KNOWS_WHO_STEP0_TARGET');
+      else if (
+        route === 'WHO_KNOWS_WHO_STEP0_TARGET' ||
+        route === 'WHO_KNOWS_WHO_STEP0_WATCHER'
+      ) onRouteChange('WHO_KNOWS_WHO_STEP1_GUESSER');
+      else if (
+        route === 'WHO_KNOWS_WHO_STEP1_GUESSER' ||
+        route === 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED' ||
+        route === 'WHO_KNOWS_WHO_STEP1_TARGET'
+      ) onRouteChange('WHO_KNOWS_WHO_STEP2_TARGET');
+      else if (
+        route === 'WHO_KNOWS_WHO_STEP2_TARGET' ||
+        route === 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED' ||
+        route === 'WHO_KNOWS_WHO_STEP2_WATCHER' ||
+        route === 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES'
+      ) onRouteChange('WHO_KNOWS_WHO_REVEAL_MIXED');
       else if (
         route === 'WHO_SAID_IT_VOTER' ||
         route === 'WHO_SAID_IT_VOTER_LOCKED' ||
@@ -229,6 +321,16 @@ export function DevPreview({
       ) {
         onRouteChange('TWO_TRUTHS_REVEAL_MIXED');
       } else if (route.startsWith('WHO_SAID_IT_REVEAL_') || route.startsWith('TWO_TRUTHS_REVEAL_')) {
+        onRouteChange('SUMMARY');
+      } else if (route.startsWith('WHO_KNOWS_WHO_REVEAL_')) {
+        onRouteChange('SUMMARY');
+      } else if (
+        route.startsWith('THINK_ALIKE_REVEAL_') ||
+        route.startsWith('RANK_IT_REVEAL') ||
+        route.startsWith('PREDICT_THE_GROUP_REVEAL_') ||
+        route.startsWith('HOT_TAKES_REVEAL') ||
+        route.startsWith('MOST_LIKELY_TO_REVEAL_')
+      ) {
         onRouteChange('SUMMARY');
       } else if (route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_WATCHER') {
         onRouteChange('LIE_DETECTOR_REVEAL_TRUTH');
@@ -248,6 +350,7 @@ export function DevPreview({
     onReact: () => {},
     onCopyCode: () => {},
     onShareWhatsApp: () => {},
+    onShareInviteWhatsApp: () => {},
     onReturnToLobby: () => {
       setLocalSubmissions({});
       setLocalCollects({});
@@ -280,6 +383,7 @@ export function DevPreview({
         />
       );
     case 'LOBBY':
+    case 'LOBBY_MIXED':
     case 'LOBBY_UNDER_MIN':
       return <LobbyScreen room={room} actions={actions} />;
     case 'WHO_SAID_IT_VOTER':
@@ -292,7 +396,16 @@ export function DevPreview({
     case 'TWO_TRUTHS_AUTHOR':
     case 'TWO_TRUTHS_SPECTATOR':
     case 'TWO_TRUTHS_LONG_STATEMENTS':
-      return <VotingScreen room={room} actions={actions} />;
+    case 'WHO_KNOWS_WHO_STEP0_TARGET':
+    case 'WHO_KNOWS_WHO_STEP0_WATCHER':
+    case 'WHO_KNOWS_WHO_STEP1_GUESSER':
+    case 'WHO_KNOWS_WHO_STEP1_GUESSER_LOCKED':
+    case 'WHO_KNOWS_WHO_STEP1_TARGET':
+    case 'WHO_KNOWS_WHO_STEP2_TARGET':
+    case 'WHO_KNOWS_WHO_STEP2_TARGET_SELECTED':
+    case 'WHO_KNOWS_WHO_STEP2_WATCHER':
+    case 'WHO_KNOWS_WHO_STEP2_LONG_GUESSES':
+      return <VotingScreen key={route} room={room} actions={actions} />;
     case 'COLLECT_WHO_SAID_IT':
     case 'COLLECT_WHO_SAID_IT_SUBMITTED':
     case 'COLLECT_TWO_TRUTHS':
@@ -307,6 +420,7 @@ export function DevPreview({
     case 'ROUND_INTRO':
     case 'WHO_SAID_IT_INTRO':
     case 'TWO_TRUTHS_INTRO':
+    case 'WHO_KNOWS_WHO_INTRO':
       return <RoundIntroScreen room={room} actions={actions} />;
     case 'STEP_PICK_PLAYER':
     case 'STEP_PICK_OPTION':
@@ -330,8 +444,24 @@ export function DevPreview({
     case 'TWO_TRUTHS_REVEAL_NONE_FOOLED':
     case 'TWO_TRUTHS_REVEAL_EVERYONE_FOOLED':
     case 'TWO_TRUTHS_REVEAL_NO_VOTES':
-      return <RevealScreen room={room} actions={actions} />;
+    case 'THINK_ALIKE_REVEAL_MATCHED':
+    case 'THINK_ALIKE_REVEAL_NO_MATCHES':
+    case 'RANK_IT_REVEAL':
+    case 'RANK_IT_REVEAL_ONE_ANSWER':
+    case 'PREDICT_THE_GROUP_REVEAL_HITS':
+    case 'PREDICT_THE_GROUP_REVEAL_NO_HITS':
+    case 'HOT_TAKES_REVEAL':
+    case 'MOST_LIKELY_TO_REVEAL_NO_ANSWERS':
+    case 'WHO_KNOWS_WHO_REVEAL_MIXED':
+    case 'WHO_KNOWS_WHO_REVEAL_ALL_CORRECT':
+    case 'WHO_KNOWS_WHO_REVEAL_NONE_CORRECT':
+    case 'WHO_KNOWS_WHO_REVEAL_NO_GUESSES':
+    case 'WHO_KNOWS_WHO_REVEAL_VOIDED':
+      return <RevealScreen key={route} room={room} actions={actions} />;
     case 'SUMMARY':
+    case 'SUMMARY_AWARDS':
+    case 'SUMMARY_NO_AWARDS':
+    case 'SUMMARY_AWARDS_TIE':
       return (
         <ScoreboardScreen
           room={room}
@@ -347,5 +477,28 @@ export function DevPreview({
           onBackToScoreboard={() => onRouteChange('SUMMARY')}
         />
       );
+    default:
+      if (isModeFixtureRoute(route)) {
+        const isSpectator = room.players.find((player) => player.id === room.meId)?.isSpectator;
+        return (
+          <>
+            {isSpectator && room.phase !== 'REVEAL' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+5rem)] z-30 mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border-2 border-ink bg-surface px-4 py-2 text-center text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F]"
+              >
+                You&apos;re watching this game.
+              </div>
+            )}
+            {room.phase === 'REVEAL' ? (
+              <RevealScreen key={route} room={room} actions={actions} />
+            ) : (
+              <VotingScreen key={route} room={room} actions={actions} />
+            )}
+          </>
+        );
+      }
+      return null;
   }
 }

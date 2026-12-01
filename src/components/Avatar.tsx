@@ -157,7 +157,7 @@ export const Avatar: React.FC<AvatarProps> = ({
           className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full border-[2.5px] border-ink bg-winner text-ink shadow-[2px_2px_0_#1F1F1F]"
           title="Host"
         >
-          <Crown className="h-3.5 w-3.5 stroke-[2.5]" />
+          <Crown className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
         </span>
       )}
 
@@ -187,7 +187,7 @@ export const Avatar: React.FC<AvatarProps> = ({
             onKick();
           }}
           aria-label={`Remove ${name}`}
-          className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full border-[2.5px] border-ink bg-surface text-ink shadow-[2px_2px_0_#1F1F1F] hover:bg-tomato-bg hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors cursor-pointer"
+          className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full border-[2.5px] border-ink bg-surface text-ink shadow-[2px_2px_0_#1F1F1F] after:absolute after:-inset-3 after:content-[''] hover:bg-tomato-bg hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent transition-colors cursor-pointer"
         >
           <X className="h-3.5 w-3.5 stroke-[3]" />
         </button>

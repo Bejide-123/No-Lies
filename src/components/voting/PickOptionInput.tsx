@@ -56,7 +56,7 @@ export const PickOptionInput: React.FC<PickOptionInputProps> = ({
             )}
 
             {isSelected && locked && (
-              <span className="animate-stamp-in shrink-0 rounded-[10px] border-[2.5px] border-ink bg-tomato-bg px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[2px_2px_0_#1F1F1F]">
+              <span className="animate-stamp-in shrink-0 rounded-[10px] border-[2.5px] border-ink bg-tomato-bg px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-ink shadow-[2px_2px_0_#1F1F1F]">
                 LOCKED IN
               </span>
             )}

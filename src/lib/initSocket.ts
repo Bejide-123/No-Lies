@@ -18,6 +18,7 @@ export function initSocket() {
         if (!res.ok) {
           store().setSession(null);
           store().setRoom(null);
+          store().setError('Your session expired. Join the room again.');
         }
       });
     }

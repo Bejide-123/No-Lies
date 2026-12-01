@@ -7,6 +7,7 @@ import { MarkerAnnotation } from '../components/stickers/DecorativeStickers';
 import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { RoomActions } from '../types';
 import { triggerTap } from '../utils/haptics';
 
@@ -19,6 +20,7 @@ export const JoinRoomScreen: React.FC<JoinRoomScreenProps> = ({
   actions,
   onBack,
 }) => {
+  const headingRef = usePhaseHeadingFocus();
   const [digits, setDigits] = useState<string[]>(['', '', '', '']);
   const [nickname, setNickname] = useState('');
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export const JoinRoomScreen: React.FC<JoinRoomScreenProps> = ({
         <div className="w-full max-w-lg">
           <div className="mb-7 flex flex-col items-center text-center gap-3">
             <Mascot mood="thinking" size="sm" color="#7DE0B0" className="rotate-3 motion-reduce:rotate-0" />
-            <h1 className="font-display font-extrabold text-[clamp(2.25rem,4vw+0.75rem,3.5rem)] leading-tight tracking-tight text-ink">
+            <h1 ref={headingRef} tabIndex={-1} className="font-display font-extrabold text-[clamp(2.25rem,4vw+0.75rem,3.5rem)] leading-tight tracking-tight text-ink focus:outline-none">
               Pull up to the{' '}
               <span className="inline-block rotate-1 motion-reduce:rotate-0">
                 <HighlightPill bg="pink">table</HighlightPill>
@@ -123,7 +125,7 @@ export const JoinRoomScreen: React.FC<JoinRoomScreenProps> = ({
                       onKeyDown={(e) => handleKeyDown(idx, e)}
                       aria-label={`Room code character ${idx + 1}`}
                       placeholder="•"
-                      className={`h-20 sm:h-24 w-full rounded-[16px] border-[3px] border-ink text-center font-mono text-3xl sm:text-4xl font-extrabold uppercase text-ink placeholder:text-ink-muted/35 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-all ${
+                      className={`h-20 sm:h-24 w-full rounded-[16px] border-[3px] border-ink text-center font-mono text-3xl sm:text-4xl font-extrabold uppercase text-ink placeholder:text-ink-muted focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-all ${
                         char
                           ? 'bg-winner shadow-[4px_4px_0_#1F1F1F]'
                           : 'bg-surface shadow-[3px_3px_0_#1F1F1F] focus:bg-mint-bg/40'
@@ -136,7 +138,7 @@ export const JoinRoomScreen: React.FC<JoinRoomScreenProps> = ({
                   <button
                     type="button"
                     onClick={handlePasteFromLink}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs sm:text-sm font-extrabold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent min-h-[40px] cursor-pointer"
+                    className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full px-2 py-1 text-xs font-extrabold text-ink hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent sm:text-sm cursor-pointer"
                   >
                     <ClipboardPaste className="h-4 w-4" />
                     <span>Paste from invite link</span>
@@ -165,7 +167,7 @@ export const JoinRoomScreen: React.FC<JoinRoomScreenProps> = ({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder="What should the gang call you?"
-                  className="w-full rounded-[16px] border-[3px] border-ink bg-surface px-4 py-3.5 text-lg font-display font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] placeholder:text-ink-muted/60 focus:bg-winner/15 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors"
+                  className="w-full rounded-[16px] border-[3px] border-ink bg-surface px-4 py-3.5 text-lg font-display font-extrabold text-ink shadow-[4px_4px_0_#1F1F1F] placeholder:text-ink-muted focus:bg-winner/15 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors"
                 />
               </div>
 

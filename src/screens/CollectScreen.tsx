@@ -7,6 +7,7 @@ import { Mascot } from '../components/stickers/Mascot';
 import { ModePatternBg } from '../components/stickers/ModePatternBg';
 import { TopNav } from '../components/TopNav';
 import { MODE_META } from '../lib/modeMeta';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { CollectView, ScreenProps } from '../types';
 
 type Statements = [string, string, string];
@@ -36,6 +37,7 @@ function readStatements(collect?: CollectView): Statements {
 }
 
 export const CollectScreen: React.FC<ScreenProps> = ({ room, actions }) => {
+  const headingRef = usePhaseHeadingFocus();
   const collect = room.collect;
   const [confession, setConfession] = useState(collect?.mine.confession ?? '');
   const [statements, setStatements] = useState<Statements>(() =>
@@ -169,7 +171,7 @@ export const CollectScreen: React.FC<ScreenProps> = ({ room, actions }) => {
             <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-ink">
               BEFORE THE GAME
             </p>
-            <h1 className="mt-1 break-words font-display text-[clamp(2rem,4vw,3.25rem)] font-extrabold leading-tight">
+            <h1 ref={headingRef} tabIndex={-1} className="mt-1 break-words font-display text-[clamp(2rem,4vw,3.25rem)] font-extrabold leading-tight focus:outline-none">
               Drop your confession
             </h1>
             <p className="mt-2 font-semibold text-ink">
@@ -359,9 +361,7 @@ export const CollectScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                           className="w-full resize-y rounded-[16px] border-[3px] border-ink bg-surface p-3.5 text-base font-semibold text-ink shadow-[3px_3px_0_#1F1F1F] placeholder:text-ink-muted focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2"
                         />
                         <p
-                          className={`mt-2 text-right font-mono text-xs font-extrabold ${
-                            confessionValid ? 'text-ink' : 'text-tomato-bg'
-                          }`}
+                          className="mt-2 text-right font-mono text-xs font-extrabold text-ink"
                           aria-live="polite"
                         >
                           {normalizedConfession.length}/160
@@ -461,9 +461,7 @@ export const CollectScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                               />
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 <span
-                                  className={`font-mono text-xs font-extrabold ${
-                                    valid ? 'text-ink' : 'text-tomato-bg'
-                                  }`}
+                                  className="font-mono text-xs font-extrabold text-ink"
                                   aria-live="polite"
                                 >
                                   {normalizedLength}/100

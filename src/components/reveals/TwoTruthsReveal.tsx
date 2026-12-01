@@ -68,7 +68,7 @@ export const TwoTruthsReveal: React.FC<TwoTruthsRevealProps> = ({
             <div
               key={index}
               className={`rounded-[18px] border-[3px] border-ink p-4 shadow-[4px_4px_0_#1F1F1F] ${
-                beat >= 3 && isLie ? 'bg-tomato-bg text-white' : 'bg-surface text-ink'
+                beat >= 3 && isLie ? 'bg-tomato-bg text-ink' : 'bg-surface text-ink'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -78,7 +78,7 @@ export const TwoTruthsReveal: React.FC<TwoTruthsRevealProps> = ({
                 {beat >= 3 && lieIndex >= 0 && (
                   <span
                     className={`shrink-0 -rotate-3 rounded-[10px] border-[3px] border-ink px-2.5 py-1 font-mono text-xs font-extrabold tracking-wide shadow-[2px_2px_0_#1F1F1F] ${
-                      isLie ? 'bg-tomato-bg text-white' : 'bg-mint-bg text-ink'
+                      isLie ? 'bg-tomato-bg text-ink' : 'bg-mint-bg text-ink'
                     }`}
                   >
                     {isLie ? 'LIE' : 'TRUTH'}

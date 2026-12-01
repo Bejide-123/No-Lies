@@ -48,11 +48,13 @@ export const ShareCardScreen: React.FC<ShareCardScreenProps> = ({
     const meta = MODE_META[item.modeId];
     const winKey = item.winnerKeys[0];
     const winPlayer = winKey ? findPlayer(winKey) : undefined;
-    const summaryValue = winPlayer
-      ? winPlayer.name
-      : item.texts?.[0]?.text
-        ? `"${item.texts[0].text}"`
-        : `${item.tally[winKey ?? ''] ?? 0} votes`;
+    const summaryValue = item.voided
+      ? 'Round voided — no points'
+      : winPlayer
+        ? winPlayer.name
+        : item.texts?.[0]?.text
+          ? `"${item.texts[0].text}"`
+          : `${item.tally[winKey ?? ''] ?? 0} votes`;
     return {
       emoji: meta.emoji,
       prompt: item.prompt,

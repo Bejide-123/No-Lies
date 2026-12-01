@@ -1,6 +1,6 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
-import { MOCK_REFERENCE_NOW } from '../data/mockRooms';
+import { MOCK_REFERENCE_NOW } from '../lib/mockTime';
 
 interface TimerBarProps {
   seconds: number;
@@ -11,7 +11,10 @@ interface TimerBarProps {
 export const TimerBar: React.FC<TimerBarProps> = ({
   seconds,
   phaseEndsAt,
-  referenceNow = MOCK_REFERENCE_NOW,
+  referenceNow =
+    typeof import.meta.env === 'object' && import.meta.env.DEV
+      ? MOCK_REFERENCE_NOW
+      : Date.now(),
 }) => {
   const totalMs = Math.max(1, seconds) * 1000;
   const remainingMs = phaseEndsAt ? Math.max(0, phaseEndsAt - referenceNow) : totalMs;
@@ -31,6 +34,7 @@ export const TimerBar: React.FC<TimerBarProps> = ({
         aria-valuenow={remainingSec}
         aria-valuemin={0}
         aria-valuemax={seconds}
+        aria-valuetext={`${remainingSec} seconds remaining`}
       >
         <div
           className={`h-full rounded-full transition-[width] duration-300 ${
@@ -41,7 +45,7 @@ export const TimerBar: React.FC<TimerBarProps> = ({
       </div>
       <div
         className={`inline-flex items-center gap-1.5 rounded-full border-[3px] border-ink px-3 py-1 font-mono text-sm font-extrabold tabular-nums shadow-[3px_3px_0_#1F1F1F] shrink-0 ${
-          isUrgent ? 'bg-tomato-bg text-white' : 'bg-surface text-ink'
+          isUrgent ? 'bg-tomato-bg text-ink' : 'bg-surface text-ink'
         }`}
       >
         <Clock className="h-3.5 w-3.5 stroke-[2.5]" />

@@ -4,6 +4,7 @@ import { shareScreenshot } from './shareScreenshot';
 import type { RoomActions } from '../types';
 
 const store = () => useRoomStore.getState();
+const INVITE_PAGE_URL = 'https://no-lies.vercel.app';
 
 type Ack = { ok: boolean; error?: string; code?: string; playerToken?: string };
 
@@ -51,6 +52,15 @@ export const roomActions: RoomActions = {
     }).catch((error) => {
       store().setError(error instanceof Error ? error.message : 'Could not share screenshot.');
     });
+  },
+
+  onShareInviteWhatsApp: (code) => {
+    const message = `Join my No Lies! game!\nRoom code: ${code}\nPlay here: ${INVITE_PAGE_URL}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   },
 
   onSubmit: (value) => send('step:submit', value),

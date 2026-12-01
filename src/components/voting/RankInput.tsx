@@ -76,7 +76,7 @@ export const RankInput: React.FC<RankInputProps> = ({
                   disabled={locked || pos === 0}
                   onClick={() => move(pos, pos - 1)}
                   aria-label={`Move ${options[optionIndex]} up`}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-cream border-2 border-ink text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:opacity-30 cursor-pointer disabled:cursor-default motion-reduce:hover:translate-y-0"
+                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-cream border-2 border-ink text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:opacity-30 cursor-pointer disabled:cursor-default motion-reduce:hover:translate-y-0"
                 >
                   <ArrowUp className="h-4 w-4 stroke-[2.5]" />
                 </button>
@@ -85,7 +85,7 @@ export const RankInput: React.FC<RankInputProps> = ({
                   disabled={locked || pos === order.length - 1}
                   onClick={() => move(pos, pos + 1)}
                   aria-label={`Move ${options[optionIndex]} down`}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-cream border-2 border-ink text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:opacity-30 cursor-pointer disabled:cursor-default motion-reduce:hover:translate-y-0"
+                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-cream border-2 border-ink text-ink shadow-[2px_2px_0_#1F1F1F] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent disabled:opacity-30 cursor-pointer disabled:cursor-default motion-reduce:hover:translate-y-0"
                 >
                   <ArrowDown className="h-4 w-4 stroke-[2.5]" />
                 </button>
@@ -96,7 +96,7 @@ export const RankInput: React.FC<RankInputProps> = ({
       </ul>
 
       {locked && (
-        <span className="animate-stamp-in pointer-events-none absolute -top-2 right-2 rounded-[10px] border-[2.5px] border-ink bg-tomato-bg px-2.5 py-0.5 font-mono text-xs font-extrabold uppercase tracking-wider text-white shadow-[2px_2px_0_#1F1F1F]">
+        <span className="animate-stamp-in pointer-events-none absolute -top-2 right-2 rounded-[10px] border-[2.5px] border-ink bg-tomato-bg px-2.5 py-0.5 font-mono text-xs font-extrabold uppercase tracking-wider text-ink shadow-[2px_2px_0_#1F1F1F]">
           LOCKED IN
         </span>
       )}

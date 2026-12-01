@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Lock, Users } from 'lucide-react';
+import { Check, Lock, SkipForward, Users } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { GameCard } from '../components/GameCard';
 import { GameSidePanel } from '../components/GameSidePanel';
@@ -15,14 +15,17 @@ import { RankInput } from '../components/voting/RankInput';
 import { ScaleInput } from '../components/voting/ScaleInput';
 import { TextInput } from '../components/voting/TextInput';
 import { StatementCards } from '../components/voting/StatementCards';
+import { WhoKnowsWhoStepScreen } from './WhoKnowsWhoStepScreen';
 import { AuthorState } from '../components/states/AuthorState';
 import { WaitingState } from '../components/states/WaitingState';
 import { MODE_META } from '../theme/modes';
 import { stepRole } from '../lib/stepRole';
+import { usePhaseHeadingFocus } from '../lib/usePhaseHeadingFocus';
 import type { ScreenProps, Submission } from '../types';
 import { triggerTap } from '../utils/haptics';
 
 export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
+  const headingRef = usePhaseHeadingFocus();
   const round = room.round;
   if (!round) return null;
 
@@ -128,6 +131,16 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
 
   const pendingSubmission = isMyTurn ? buildSubmission() : null;
 
+  if (round.modeId === 'WHO_KNOWS_WHO') {
+    return (
+      <WhoKnowsWhoStepScreen
+        key={`${round.index}-${round.stepIndex}`}
+        room={room}
+        actions={actions}
+      />
+    );
+  }
+
   return (
     <div
       className={`relative min-h-[100dvh] ${meta.bgClass} text-ink flex flex-col overflow-x-clip pb-[max(2.5rem,env(safe-area-inset-bottom))]`}
@@ -138,6 +151,21 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
         maxWidth="5xl"
         rightSlot={
           <>
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTap();
+                  actions.onSkip();
+                }}
+                aria-label="Skip question"
+                title="Skip question"
+                className="inline-flex min-h-[52px] min-w-[52px] items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-surface px-3 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent sm:px-4"
+              >
+                <SkipForward className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Skip question</span>
+              </button>
+            )}
             <span className="font-mono text-xs font-extrabold uppercase tracking-wider bg-surface rounded-full px-3.5 py-2 border-2 border-ink shadow-[3px_3px_0_#1F1F1F]">
               {stepProgress.done}/{stepProgress.total} locked
             </span>
@@ -147,7 +175,7 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
                 triggerTap();
                 setMobileSheetOpen(true);
               }}
-              className="lg:hidden inline-flex items-center gap-1.5 rounded-full bg-winner border-2 border-ink px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] min-h-[44px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
+              className="lg:hidden inline-flex min-h-[52px] items-center gap-1.5 rounded-full border-2 border-ink bg-winner px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[3px_3px_0_#1F1F1F] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>{activePlayers.length}</span>
@@ -172,7 +200,7 @@ export const VotingScreen: React.FC<ScreenProps> = ({ room, actions }) => {
               padding="lg"
             >
               <div className="flex items-start justify-between gap-4 mb-3">
-                <h1 className="font-display font-extrabold text-[clamp(1.65rem,2.6vw+0.8rem,2.65rem)] leading-[1.08] tracking-tight text-ink text-balance">
+                <h1 ref={headingRef} tabIndex={-1} className="font-display font-extrabold text-[clamp(1.65rem,2.6vw+0.8rem,2.65rem)] leading-[1.08] tracking-tight text-ink text-balance focus:outline-none">
                   {isWhoSaidIt
                     ? 'Who wrote this?'
                     : isTwoTruths
