@@ -8,6 +8,16 @@ export type PreviewRoute =
   | 'JOIN_ROOM'
   | 'LOBBY'
   | 'LOBBY_UNDER_MIN'
+  | 'COLLECT_WHO_SAID_IT'
+  | 'COLLECT_WHO_SAID_IT_SUBMITTED'
+  | 'COLLECT_TWO_TRUTHS'
+  | 'COLLECT_TWO_TRUTHS_SUBMITTED'
+  | 'COLLECT_BOTH'
+  | 'COLLECT_BOTH_PARTIAL'
+  | 'COLLECT_HOST_CONFIRM'
+  | 'COLLECT_SPECTATOR'
+  | 'COLLECT_DISCONNECTED'
+  | 'COLLECT_LONG_TEXT'
   | 'ROUND_INTRO'
   | 'STEP_PICK_PLAYER'
   | 'STEP_PICK_OPTION'
@@ -31,6 +41,16 @@ export const ROUTE_LABELS: { id: PreviewRoute; label: string; group: 'Pre-Game' 
   { id: 'JOIN_ROOM', label: 'Join Room', group: 'Pre-Game' },
   { id: 'LOBBY', label: 'Lobby (6 players)', group: 'In-Game' },
   { id: 'LOBBY_UNDER_MIN', label: 'Lobby (<3 players)', group: 'In-Game' },
+  { id: 'COLLECT_WHO_SAID_IT', label: 'Collect · Who Said It', group: 'In-Game' },
+  { id: 'COLLECT_WHO_SAID_IT_SUBMITTED', label: 'Collect · Who Said It saved', group: 'In-Game' },
+  { id: 'COLLECT_TWO_TRUTHS', label: 'Collect · Two Truths', group: 'In-Game' },
+  { id: 'COLLECT_TWO_TRUTHS_SUBMITTED', label: 'Collect · Two Truths saved', group: 'In-Game' },
+  { id: 'COLLECT_BOTH', label: 'Collect · Both modes', group: 'In-Game' },
+  { id: 'COLLECT_BOTH_PARTIAL', label: 'Collect · One saved', group: 'In-Game' },
+  { id: 'COLLECT_HOST_CONFIRM', label: 'Collect · Host confirm', group: 'In-Game' },
+  { id: 'COLLECT_SPECTATOR', label: 'Collect · Spectator', group: 'In-Game' },
+  { id: 'COLLECT_DISCONNECTED', label: 'Collect · Disconnected player', group: 'In-Game' },
+  { id: 'COLLECT_LONG_TEXT', label: 'Collect · Long text', group: 'In-Game' },
   { id: 'ROUND_INTRO', label: 'Round Intro', group: 'In-Game' },
   { id: 'STEP_PICK_PLAYER', label: 'Vote · Pick Player', group: 'In-Game' },
   { id: 'STEP_PICK_OPTION', label: 'Vote · Pick Option', group: 'In-Game' },

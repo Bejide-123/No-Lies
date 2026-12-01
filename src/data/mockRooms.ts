@@ -1,4 +1,4 @@
-import type { Player, RoomConfig, RoomView } from '../types';
+import type { CollectView, Player, RoomConfig, RoomView } from '../types';
 
 export const MOCK_PLAYERS: Player[] = [
   { id: 'p1', name: 'Ada', color: '#1FA3E0', connected: true, isHost: true, isSpectator: false },
@@ -34,9 +34,75 @@ const LIE_DETECTOR_HOT_SEAT_OPTIONS = [
 
 const LIE_DETECTOR_VOTE_OPTIONS = ['Telling the truth 😇', 'Lying 🤥'];
 
+const COLLECT_PROMPTS: CollectView['prompts'] = {
+  WHO_SAID_IT: [
+    'My most irrational fear is…',
+    'I once lied about…',
+    'The weirdest thing I do when nobody is watching is…',
+  ],
+  TWO_TRUTHS: [
+    'A place I have always wanted to visit',
+    'Something I can do that surprises people',
+    'A food I could eat every day',
+  ],
+};
+
+const COLLECT_SPECTATOR: Player = {
+  id: 'p7',
+  name: 'Feyi',
+  color: '#FFD43B',
+  connected: true,
+  isHost: false,
+  isSpectator: true,
+};
+
+const COLLECT_OFFLINE_PLAYERS = MOCK_PLAYERS.map((player) =>
+  player.id === 'p6' ? { ...player, connected: false } : player
+);
+
+function collectFixture({
+  needs,
+  mine = {},
+  doneIds = [],
+  players = MOCK_PLAYERS.slice(0, 5),
+  meId = 'p1',
+  hostId = 'p1',
+}: {
+  needs: CollectView['needs'];
+  mine?: CollectView['mine'];
+  doneIds?: string[];
+  players?: Player[];
+  meId?: string;
+  hostId?: string;
+}): RoomView {
+  return {
+    code: 'XK7P',
+    meId,
+    hostId,
+    phase: 'COLLECT',
+    config: { ...DEFAULT_CONFIG, modes: needs },
+    players,
+    totalRounds: 10,
+    phaseEndsAt: Date.now() + 60000,
+    scores: {},
+    history: [],
+    collect: { needs, prompts: COLLECT_PROMPTS, doneIds, mine },
+  };
+}
+
 export type MockRoomKey =
   | 'LOBBY'
   | 'LOBBY_UNDER_MIN'
+  | 'COLLECT_WHO_SAID_IT'
+  | 'COLLECT_WHO_SAID_IT_SUBMITTED'
+  | 'COLLECT_TWO_TRUTHS'
+  | 'COLLECT_TWO_TRUTHS_SUBMITTED'
+  | 'COLLECT_BOTH'
+  | 'COLLECT_BOTH_PARTIAL'
+  | 'COLLECT_HOST_CONFIRM'
+  | 'COLLECT_SPECTATOR'
+  | 'COLLECT_DISCONNECTED'
+  | 'COLLECT_LONG_TEXT'
   | 'ROUND_INTRO'
   | 'STEP_PICK_PLAYER'
   | 'STEP_PICK_OPTION'
@@ -54,6 +120,96 @@ export type MockRoomKey =
   | 'SUMMARY';
 
 export const MOCK_ROOMS: Record<MockRoomKey, RoomView> = {
+  COLLECT_WHO_SAID_IT: collectFixture({
+    needs: ['WHO_SAID_IT'],
+    doneIds: ['p2', 'p3'],
+  }),
+
+  COLLECT_WHO_SAID_IT_SUBMITTED: collectFixture({
+    needs: ['WHO_SAID_IT'],
+    mine: { confession: 'I rehearse what to say before ordering food.' },
+    doneIds: ['p1', 'p2'],
+  }),
+
+  COLLECT_TWO_TRUTHS: collectFixture({
+    needs: ['TWO_TRUTHS'],
+    doneIds: ['p2', 'p3'],
+  }),
+
+  COLLECT_TWO_TRUTHS_SUBMITTED: collectFixture({
+    needs: ['TWO_TRUTHS'],
+    mine: {
+      twoTruths: {
+        statements: [
+          'I have visited three countries.',
+          'I can make a perfect pot of jollof.',
+          'I once slept through a fire alarm.',
+        ],
+        lieIndex: 1,
+      },
+    },
+    doneIds: ['p1', 'p2'],
+  }),
+
+  COLLECT_BOTH: collectFixture({
+    needs: ['WHO_SAID_IT', 'TWO_TRUTHS'],
+    doneIds: ['p2', 'p3'],
+  }),
+
+  COLLECT_BOTH_PARTIAL: collectFixture({
+    needs: ['WHO_SAID_IT', 'TWO_TRUTHS'],
+    mine: { confession: 'I keep a secret snack drawer at work.' },
+    doneIds: ['p2', 'p3'],
+  }),
+
+  COLLECT_HOST_CONFIRM: collectFixture({
+    needs: ['WHO_SAID_IT'],
+    mine: { confession: 'I have a whole drawer of mismatched socks.' },
+    doneIds: ['p1', 'p2'],
+    players: MOCK_PLAYERS.slice(0, 5),
+  }),
+
+  COLLECT_SPECTATOR: collectFixture({
+    needs: ['WHO_SAID_IT', 'TWO_TRUTHS'],
+    doneIds: ['p1', 'p2'],
+    players: [...MOCK_PLAYERS.slice(0, 5), COLLECT_SPECTATOR],
+    meId: COLLECT_SPECTATOR.id,
+  }),
+
+  COLLECT_DISCONNECTED: collectFixture({
+    needs: ['WHO_SAID_IT', 'TWO_TRUTHS'],
+    doneIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
+    players: COLLECT_OFFLINE_PLAYERS,
+    mine: {
+      confession: 'I have a playlist for every possible mood.',
+      twoTruths: {
+        statements: [
+          'I have never broken a bone.',
+          'I can name every state in Nigeria.',
+          'I once got lost inside a shopping mall.',
+        ],
+        lieIndex: 0,
+      },
+    },
+  }),
+
+  COLLECT_LONG_TEXT: collectFixture({
+    needs: ['WHO_SAID_IT', 'TWO_TRUTHS'],
+    mine: {
+      confession:
+        'I once spent an entire afternoon pretending to understand a board game because I was too shy to ask everyone to explain the rules again.',
+      twoTruths: {
+        statements: [
+          'I once travelled across the city before sunrise just to surprise a friend with breakfast on their birthday.',
+          'I can remember the lyrics to dozens of old songs but always forget why I walked into a room.',
+          'I have never eaten jollof rice at a wedding and gone back for a second plate.',
+        ],
+        lieIndex: 2,
+      },
+    },
+    doneIds: ['p1', 'p2', 'p3'],
+  }),
+
   LOBBY: {
     code: 'XK7P',
     meId: 'p1',

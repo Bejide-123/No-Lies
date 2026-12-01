@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CreateRoomScreen } from './screens/CreateRoomScreen';
-import { CollectPlaceholderScreen } from './screens/CollectPlaceholderScreen';
+import { CollectScreen } from './screens/CollectScreen';
 import { JoinRoomScreen } from './screens/JoinRoomScreen';
 import { LandingScreen } from './screens/LandingScreen';
 import { LobbyScreen } from './screens/LobbyScreen';
@@ -80,7 +80,7 @@ export default function GameRoot() {
       screen = <LobbyScreen {...props} />;
       break;
     case 'COLLECT':
-      screen = <CollectPlaceholderScreen {...props} />;
+      screen = <CollectScreen {...props} />;
       break;
     case 'ROUND_INTRO':
       screen = room.round ? (

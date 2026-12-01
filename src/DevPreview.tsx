@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MOCK_ROOMS } from './data/mockRooms';
+import { CollectScreen } from './screens/CollectScreen';
 import { CreateRoomScreen } from './screens/CreateRoomScreen';
 import { JoinRoomScreen } from './screens/JoinRoomScreen';
 import { LandingScreen } from './screens/LandingScreen';
@@ -9,7 +10,7 @@ import { RoundIntroScreen } from './screens/RoundIntroScreen';
 import { ScoreboardScreen } from './screens/ScoreboardScreen';
 import { ShareCardScreen } from './screens/ShareCardScreen';
 import { VotingScreen } from './screens/VotingScreen';
-import type { RoomActions, RoomView, Submission } from './types';
+import type { CollectInput, RoomActions, RoomView, Submission } from './types';
 import type { PreviewRoute } from './components/DevSwitcher';
 
 interface DevPreviewProps {
@@ -26,6 +27,9 @@ export function DevPreview({
   const [localSubmissions, setLocalSubmissions] = useState<
     Partial<Record<PreviewRoute, Submission>>
   >({});
+  const [localCollects, setLocalCollects] = useState<
+    Partial<Record<PreviewRoute, CollectInput>>
+  >({});
 
   const room = useMemo<RoomView>(() => {
     const base = (() => {
@@ -34,6 +38,26 @@ export function DevPreview({
           return MOCK_ROOMS.LOBBY;
         case 'LOBBY_UNDER_MIN':
           return MOCK_ROOMS.LOBBY_UNDER_MIN;
+        case 'COLLECT_WHO_SAID_IT':
+          return MOCK_ROOMS.COLLECT_WHO_SAID_IT;
+        case 'COLLECT_WHO_SAID_IT_SUBMITTED':
+          return MOCK_ROOMS.COLLECT_WHO_SAID_IT_SUBMITTED;
+        case 'COLLECT_TWO_TRUTHS':
+          return MOCK_ROOMS.COLLECT_TWO_TRUTHS;
+        case 'COLLECT_TWO_TRUTHS_SUBMITTED':
+          return MOCK_ROOMS.COLLECT_TWO_TRUTHS_SUBMITTED;
+        case 'COLLECT_BOTH':
+          return MOCK_ROOMS.COLLECT_BOTH;
+        case 'COLLECT_BOTH_PARTIAL':
+          return MOCK_ROOMS.COLLECT_BOTH_PARTIAL;
+        case 'COLLECT_HOST_CONFIRM':
+          return MOCK_ROOMS.COLLECT_HOST_CONFIRM;
+        case 'COLLECT_SPECTATOR':
+          return MOCK_ROOMS.COLLECT_SPECTATOR;
+        case 'COLLECT_DISCONNECTED':
+          return MOCK_ROOMS.COLLECT_DISCONNECTED;
+        case 'COLLECT_LONG_TEXT':
+          return MOCK_ROOMS.COLLECT_LONG_TEXT;
         case 'ROUND_INTRO':
           return MOCK_ROOMS.ROUND_INTRO;
         case 'STEP_PICK_PLAYER':
@@ -71,15 +95,21 @@ export function DevPreview({
     })();
 
     const fixedPlayerId =
-      route === 'LIE_DETECTOR_WATCHER' || route === 'LIE_DETECTOR_VOTER'
+      route === 'COLLECT_SPECTATOR'
+        ? 'p7'
+        : route === 'LIE_DETECTOR_WATCHER' || route === 'LIE_DETECTOR_VOTER'
         ? 'p2'
         : route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_HOT_SEAT'
           ? 'p1'
           : undefined;
-    const meId = fixedPlayerId ?? (
-      viewAsHost ? base.hostId : (base.players[1]?.id ?? base.hostId)
-    );
+    const meId =
+      fixedPlayerId ??
+      (viewAsHost ? base.hostId : (base.players[1]?.id ?? base.hostId));
     const overrideSubmission = localSubmissions[route];
+    const overrideCollect = localCollects[route];
+    const collect = base.collect && overrideCollect
+      ? { ...base.collect, mine: { ...base.collect.mine, ...overrideCollect } }
+      : base.collect;
 
     if (base.round && overrideSubmission) {
       const submittedPlayerIds = base.round.submittedPlayerIds.includes(meId)
@@ -88,6 +118,7 @@ export function DevPreview({
       return {
         ...base,
         meId,
+        collect,
         round: {
           ...base.round,
           mySubmission: overrideSubmission,
@@ -96,8 +127,8 @@ export function DevPreview({
       };
     }
 
-    return { ...base, meId };
-  }, [route, viewAsHost, localSubmissions]);
+    return { ...base, meId, collect };
+  }, [route, viewAsHost, localSubmissions, localCollects]);
 
   const actions: RoomActions = {
     onCreateRoom: () => onRouteChange('LOBBY'),
@@ -107,9 +138,15 @@ export function DevPreview({
     onSubmit: (value) => {
       setLocalSubmissions((previous) => ({ ...previous, [route]: value }));
     },
-    onSubmitCollect: () => {},
+    onSubmitCollect: (input) => {
+      setLocalCollects((previous) => ({
+        ...previous,
+        [route]: { ...(previous[route] ?? {}), ...input },
+      }));
+    },
     onNext: () => {
       if (route === 'ROUND_INTRO') onRouteChange('STEP_PICK_PLAYER');
+      else if (route.startsWith('COLLECT_')) onRouteChange('ROUND_INTRO');
       else if (route === 'LIE_DETECTOR_TARGET' || route === 'LIE_DETECTOR_WATCHER') {
         onRouteChange('LIE_DETECTOR_REVEAL_TRUTH');
       } else if (route === 'LIE_DETECTOR_VOTER' || route === 'LIE_DETECTOR_HOT_SEAT') {
@@ -130,6 +167,7 @@ export function DevPreview({
     onShareWhatsApp: () => {},
     onReturnToLobby: () => {
       setLocalSubmissions({});
+      setLocalCollects({});
       onRouteChange('LOBBY');
     },
     onLeave: () => onRouteChange('LANDING'),
@@ -161,6 +199,17 @@ export function DevPreview({
     case 'LOBBY':
     case 'LOBBY_UNDER_MIN':
       return <LobbyScreen room={room} actions={actions} />;
+    case 'COLLECT_WHO_SAID_IT':
+    case 'COLLECT_WHO_SAID_IT_SUBMITTED':
+    case 'COLLECT_TWO_TRUTHS':
+    case 'COLLECT_TWO_TRUTHS_SUBMITTED':
+    case 'COLLECT_BOTH':
+    case 'COLLECT_BOTH_PARTIAL':
+    case 'COLLECT_HOST_CONFIRM':
+    case 'COLLECT_SPECTATOR':
+    case 'COLLECT_DISCONNECTED':
+    case 'COLLECT_LONG_TEXT':
+      return <CollectScreen room={room} actions={actions} />;
     case 'ROUND_INTRO':
       return <RoundIntroScreen room={room} actions={actions} />;
     case 'STEP_PICK_PLAYER':
