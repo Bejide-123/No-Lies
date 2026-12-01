@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Crown } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { HighlightPill } from '../components/HighlightPill';
@@ -40,7 +40,20 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
   const [contentLevel, setContentLevel] = useState<'GENERAL' | 'MIXED'>(
     initialConfig?.contentLevel ?? 'GENERAL'
   );
+  const [showContentWarning, setShowContentWarning] = useState(false);
   const [expandedMode, setExpandedMode] = useState<ModeId | null>(null);
+  const contentWarningDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = contentWarningDialogRef.current;
+    if (!dialog) return;
+
+    if (showContentWarning && !dialog.open) {
+      dialog.showModal();
+    } else if (!showContentWarning && dialog.open) {
+      dialog.close();
+    }
+  }, [showContentWarning]);
 
   const toggleMode = (modeId: ModeId) => {
     triggerTap();
@@ -313,7 +326,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
 
             <div className="rounded-[16px] border-[3px] border-ink bg-surface p-4">
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <span className="block font-mono text-xs font-extrabold uppercase tracking-[0.08em] text-ink">
                     18+ QUESTIONS
                   </span>
@@ -324,6 +337,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                 <button
                   type="button"
                   role="switch"
+                  aria-label="18+ questions"
                   aria-checked={contentLevel === 'MIXED'}
                   onClick={() => {
                     triggerTap();
@@ -331,20 +345,17 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                       setContentLevel('GENERAL');
                       return;
                     }
-                    const confirmed = window.confirm(
-                      'These questions can get personal. Everyone in the room will be told 18+ is on.'
-                    );
-                    if (confirmed) setContentLevel('MIXED');
+                    setShowContentWarning(true);
                   }}
                   className={`relative h-[52px] w-[84px] shrink-0 rounded-full border-[3px] border-ink transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent ${
                     contentLevel === 'MIXED' ? 'bg-tomato-bg' : 'bg-cream'
                   }`}
                 >
                   <span
-                    className={`absolute top-1/2 h-5 w-5 rounded-full border-2 border-ink bg-surface shadow-sm transition-transform ${
+                    className={`absolute left-1 top-1/2 h-5 w-5 rounded-full border-2 border-ink bg-surface shadow-sm transition-transform ${
                       contentLevel === 'MIXED'
                         ? '-translate-y-1/2 translate-x-[44px]'
-                        : '-translate-y-1/2 translate-x-[3px]'
+                        : '-translate-y-1/2'
                     }`}
                   />
                 </button>
@@ -364,6 +375,51 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
           </div>
         </form>
       </main>
+      <dialog
+        ref={contentWarningDialogRef}
+        aria-labelledby="content-warning-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setShowContentWarning(false);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            setShowContentWarning(false);
+          }
+        }}
+        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-ink backdrop:bg-ink/60"
+      >
+        <div className="flex min-h-full items-end justify-center p-3 sm:items-center">
+          <section className="w-full max-w-lg rounded-t-[24px] border-[3px] border-ink bg-cream p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[6px_6px_0_#1F1F1F] sm:p-8 lg:rounded-[24px]">
+            <h2
+              id="content-warning-title"
+              className="font-display text-2xl font-extrabold text-ink"
+            >
+              Turn on 18+ questions?
+            </h2>
+            <p className="mt-3 text-base font-semibold leading-relaxed text-ink">
+              These prompts can get personal or mature. Everyone in the room will be told that 18+ is on.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <ActionButton
+                variant="secondary"
+                onClick={() => setShowContentWarning(false)}
+              >
+                Not now
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                onClick={() => {
+                  setContentLevel('MIXED');
+                  setShowContentWarning(false);
+                }}
+              >
+                Enable 18+
+              </ActionButton>
+            </div>
+          </section>
+        </div>
+      </dialog>
     </div>
   );
 };
